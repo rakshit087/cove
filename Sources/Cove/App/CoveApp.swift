@@ -5,6 +5,7 @@ import CoveKit
 struct CoveApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var model = AppModel.live()
+    @AppStorage("showMenuBarIcon") private var showMenuBarIcon = true
 
     var body: some Scene {
         WindowGroup("Cove", id: "main") {
@@ -23,6 +24,14 @@ struct CoveApp: App {
                 }
             }
         }
+
+        MenuBarExtra(isInserted: $showMenuBarIcon) {
+            MenuBarView()
+                .environment(model)
+        } label: {
+            MenuBarLabel(state: model.vmState)
+        }
+        .menuBarExtraStyle(.window)
 
         Settings {
             SettingsView()
