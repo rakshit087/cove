@@ -30,6 +30,12 @@ private struct ContainersScreen: View {
                                                         set: { if !$0 { store.errorMessage = nil } })) {
                 Button("OK") { store.errorMessage = nil }
             } message: { Text(store.errorMessage ?? "") }
+            .confirmationDialog(store.pendingDelete?.title ?? "", isPresented: Binding(get: { store.pendingDelete != nil },
+                                                                                     set: { if !$0 { store.pendingDelete = nil } }),
+                                titleVisibility: .visible, presenting: store.pendingDelete) { req in
+                Button("Delete", role: .destructive) { store.run(.remove, req.ids) }
+                Button("Cancel", role: .cancel) {}
+            } message: { _ in Text("Running containers are force-removed. This cannot be undone.") }
     }
 
     private func containerList(_ layout: ContainerLayout) -> some View {
@@ -57,6 +63,7 @@ private struct ContainersScreen: View {
         ContainerRow(container: c, isBusy: store.busy.contains(c.id), isSelected: store.selection == c.id,
                      onToggle: { store.toggle(c) }, onDelete: { store.confirmDelete([c]) })
             .tag(c.id)
+            .contextMenu { ContainerContextMenu(container: c, store: store) }
     }
 
     private func expanded(_ project: String) -> Binding<Bool> {
