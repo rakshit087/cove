@@ -8,6 +8,15 @@ struct ImagesView: View {
     @State private var sortOrder = [KeyPathComparator(\ImageRow.repository)]
     @State private var searchText = ""
     @State private var showPull = false
+    @State private var hideDangling = false
+    @State private var pendingDelete: PendingDelete?
+
+    struct PendingDelete: Identifiable {
+        let ids: [String]
+        let force: Bool
+        let label: String
+        var id: String { ids.joined(separator: ",") + (force ? "!" : "") }
+    }
 
     init(docker: any DockerAPI) {
         self.docker = docker
@@ -16,6 +25,7 @@ struct ImagesView: View {
 
     private var rows: [ImageRow] {
         var result = store.images
+        if hideDangling { result = result.filter { !$0.isDangling } }
         let q = searchText.trimmingCharacters(in: .whitespaces).lowercased()
         if !q.isEmpty {
             result = result.filter { $0.repository.lowercased().contains(q) || $0.tag.lowercased().contains(q) || $0.shortID.contains(q) }
@@ -49,13 +59,45 @@ struct ImagesView: View {
                     .help("Pull an image from a registry")
             }
             ToolbarItem {
+                Toggle(isOn: $hideDangling) { Label("Hide Untagged", systemImage: "eye.slash") }
+                    .help(hideDangling ? "Show untagged images" : "Hide untagged (<none>) images")
+            }
+            ToolbarItem {
+                Button { requestDelete(selection, force: false) } label: { Label("Delete", systemImage: "trash") }
+                    .disabled(selection.isEmpty)
+                    .help("Delete the selected images")
+            }
+            ToolbarItem {
                 Button { Task { await store.load() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
                     .keyboardShortcut("r", modifiers: .command)
                     .help("Refresh images (⌘R)")
             }
         }
+        .confirmationDialog(deleteTitle, isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
+                            titleVisibility: .visible, presenting: pendingDelete) { pending in
+            Button(pending.force ? "Force Delete" : "Delete", role: .destructive) {
+                selection.subtract(pending.ids)
+                Task { await store.delete(pending.ids, force: pending.force) }
+            }
+        } message: { pending in
+            Text(pending.force
+                 ? "Removes the image even if containers use it. This cannot be undone."
+                 : "Images that containers use cannot be deleted without force. This cannot be undone.")
+        }
         .refreshOnDockerEvents(docker, types: ["image"]) { await store.load() }
         .errorAlert("Image Error", message: $store.errorMessage)
+    }
+
+    private var deleteTitle: String {
+        guard let p = pendingDelete else { return "Delete" }
+        let what = p.ids.count == 1 ? "image “\(p.label)”" : "\(p.ids.count) images"
+        return "\(p.force ? "Force delete" : "Delete") \(what)?"
+    }
+
+    private func requestDelete(_ ids: Set<ImageRow.ID>, force: Bool) {
+        let chosen = store.images.filter { ids.contains($0.id) }
+        guard !chosen.isEmpty else { return }
+        pendingDelete = PendingDelete(ids: chosen.map(\.id), force: force, label: chosen[0].reference)
     }
 
     private func footerText(_ rows: [ImageRow]) -> String {
@@ -91,10 +133,14 @@ struct ImagesView: View {
             }
             .width(min: 50, ideal: 70)
         }
+        .onDeleteCommand { requestDelete(selection, force: false) }
         .contextMenu(forSelectionType: ImageRow.ID.self) { ids in
             if let row = store.images.first(where: { ids.contains($0.id) }) {
                 Button("Copy ID", systemImage: "doc.on.doc") { Pasteboard.copy(row.id) }
                 if !row.isDangling { Button("Copy Tag", systemImage: "tag") { Pasteboard.copy(row.reference) } }
+                Divider()
+                Button("Delete…", systemImage: "trash", role: .destructive) { requestDelete(ids, force: false) }
+                Button("Force Delete…", systemImage: "trash.slash", role: .destructive) { requestDelete(ids, force: true) }
             }
         }
     }
