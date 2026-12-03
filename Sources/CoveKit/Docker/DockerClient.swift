@@ -120,23 +120,47 @@ public final class DockerClient: DockerAPI, @unchecked Sendable {
 
     // MARK: Images
 
-    public func listImages() async throws -> [ImageSummary] { throw DockerError.notImplemented("listImages") }
-    public func removeImage(id: String, force: Bool) async throws { throw DockerError.notImplemented("removeImage") }
+    public func listImages() async throws -> [ImageSummary] {
+        try await get("/images/json", as: [ImageSummary].self)
+    }
+
+    public func removeImage(id: String, force: Bool) async throws {
+        try await send("DELETE", "/images/\(Self.encodePath(id))", query: [("force", force ? "1" : "0")])
+    }
+
     public func pullImage(reference: String) -> AsyncThrowingStream<PullProgress, Error> {
         AsyncThrowingStream { $0.finish(throwing: DockerError.notImplemented("pullImage")) }
     }
 
     // MARK: Volumes
 
-    public func listVolumes() async throws -> [DockerVolume] { throw DockerError.notImplemented("listVolumes") }
-    public func createVolume(name: String) async throws -> DockerVolume { throw DockerError.notImplemented("createVolume") }
-    public func removeVolume(name: String, force: Bool) async throws { throw DockerError.notImplemented("removeVolume") }
+    public func listVolumes() async throws -> [DockerVolume] {
+        try await get("/volumes", as: VolumeListResponse.self).volumes ?? []
+    }
+
+    public func createVolume(name: String) async throws -> DockerVolume {
+        let body = try JSONSerialization.data(withJSONObject: ["Name": name])
+        return try decode(DockerVolume.self, from: try await send("POST", "/volumes/create", json: body).body)
+    }
+
+    public func removeVolume(name: String, force: Bool) async throws {
+        try await send("DELETE", "/volumes/\(Self.encodePath(name))", query: [("force", force ? "1" : "0")])
+    }
 
     // MARK: Networks
 
-    public func listNetworks() async throws -> [DockerNetwork] { throw DockerError.notImplemented("listNetworks") }
-    public func createNetwork(name: String) async throws { throw DockerError.notImplemented("createNetwork") }
-    public func removeNetwork(id: String) async throws { throw DockerError.notImplemented("removeNetwork") }
+    public func listNetworks() async throws -> [DockerNetwork] {
+        try await get("/networks", as: [DockerNetwork].self)
+    }
+
+    public func createNetwork(name: String) async throws {
+        let body = try JSONSerialization.data(withJSONObject: ["Name": name])
+        try await send("POST", "/networks/create", json: body)
+    }
+
+    public func removeNetwork(id: String) async throws {
+        try await send("DELETE", "/networks/\(Self.encodePath(id))")
+    }
 
     // MARK: Events
 
