@@ -1,11 +1,119 @@
 import SwiftUI
 import CoveKit
 
-/// PLACEHOLDER: replaced by the Containers feature work item.
 struct ContainersView: View {
     let docker: any DockerAPI
 
     var body: some View {
-        ContentUnavailableView("Containers", systemImage: "shippingbox", description: Text("Coming soon."))
+        // Rebuild the store when the Docker client changes (profile switch).
+        ContainersScreen(docker: docker).id(ObjectIdentifier(docker))
     }
+}
+
+private struct ContainersScreen: View {
+    @State private var store: ContainersStore
+
+    init(docker: any DockerAPI) {
+        _store = State(initialValue: ContainersStore(docker: docker))
+    }
+
+    var body: some View {
+        @Bindable var store = store
+        let layout = store.layout
+        containerList(layout)
+            .overlay { emptyState(layout) }
+            .searchable(text: $store.query, prompt: "Search containers")
+            .navigationTitle("Containers")
+            .task { await store.run() }
+            .toolbar { toolbar }
+            .alert("Docker Error", isPresented: Binding(get: { store.errorMessage != nil },
+                                                        set: { if !$0 { store.errorMessage = nil } })) {
+                Button("OK") { store.errorMessage = nil }
+            } message: { Text(store.errorMessage ?? "") }
+    }
+
+    private func containerList(_ layout: ContainerLayout) -> some View {
+        @Bindable var store = store
+        return List(selection: $store.selection) {
+            ForEach(layout.groups) { group in
+                DisclosureGroup(isExpanded: expanded(group.project)) {
+                    ForEach(group.containers) { row($0) }
+                } label: {
+                    ContainerGroupHeader(group: group, store: store)
+                }
+            }
+            if !layout.standalone.isEmpty {
+                if layout.groups.isEmpty {
+                    ForEach(layout.standalone) { row($0) }
+                } else {
+                    Section("Standalone") { ForEach(layout.standalone) { row($0) } }
+                }
+            }
+        }
+        .listStyle(.inset)
+    }
+
+    private func row(_ c: ContainerSummary) -> some View {
+        ContainerRow(container: c, isBusy: store.busy.contains(c.id), isSelected: store.selection == c.id,
+                     onToggle: { store.toggle(c) }, onDelete: { store.confirmDelete([c]) })
+            .tag(c.id)
+    }
+
+    private func expanded(_ project: String) -> Binding<Bool> {
+        Binding(get: { !store.collapsedProjects.contains(project) },
+                set: { if $0 { store.collapsedProjects.remove(project) } else { store.collapsedProjects.insert(project) } })
+    }
+
+    @ViewBuilder
+    private func emptyState(_ layout: ContainerLayout) -> some View {
+        if !store.hasLoaded {
+            ProgressView()
+        } else if layout.isEmpty {
+            if !store.query.trimmingCharacters(in: .whitespaces).isEmpty {
+                ContentUnavailableView.search(text: store.query)
+            } else if store.containers.isEmpty {
+                ContentUnavailableView("No Containers", systemImage: "shippingbox",
+                                       description: Text("Containers you create will appear here."))
+            } else {
+                ContentUnavailableView {
+                    Label("No Running Containers", systemImage: "shippingbox")
+                } description: {
+                    Text("Stopped containers are hidden.")
+                } actions: {
+                    Button("Show Stopped") { store.showStopped = true }
+                }
+            }
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        ToolbarItemGroup {
+            Menu {
+                Picker("Sort By", selection: Bindable(store).sort) {
+                    ForEach(ContainerSort.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.inline)
+            } label: {
+                Label("Sort", systemImage: "arrow.up.arrow.down")
+            }
+            .help("Sort containers")
+
+            Toggle(isOn: Bindable(store).showStopped) {
+                Label("Show Stopped", systemImage: "eye")
+            }
+            .help("Show stopped containers")
+
+            Button { Task { await store.refresh() } } label: {
+                Label("Refresh", systemImage: "arrow.clockwise")
+            }
+            .keyboardShortcut("r", modifiers: .command)
+            .help("Refresh (⌘R)")
+        }
+    }
+}
+
+#Preview {
+    ContainersView(docker: MockDocker())
+        .frame(width: 900, height: 560)
 }
