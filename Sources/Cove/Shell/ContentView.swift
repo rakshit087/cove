@@ -60,8 +60,7 @@ struct ContentView: View {
             // Fresh screen state when the profile (and so the socket) changes.
             .id(ObjectIdentifier(docker as AnyObject))
         } else {
-            ContentUnavailableView("Colima is not running", systemImage: "power",
-                                   description: Text("Start the VM to see containers."))
+            VMUnavailableView()
         }
     }
 
