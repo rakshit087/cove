@@ -76,6 +76,49 @@ public final class DockerClient: DockerAPI, @unchecked Sendable {
         try decode(T.self, from: try await send("GET", path, query: query).body)
     }
 
+    /// Runs a long-lived request on the IO queue. `process` receives each 2xx body slice and
+    /// yields elements; `finish` flushes at end of body. Non-2xx ends the stream with
+    /// `DockerError.http`. Terminating the consumer shuts the socket down.
+    private func stream<T: Sendable>(
+        _ request: HTTPRequest,
+        process: @escaping (Data, (T) -> Void) throws -> Void,
+        finish: @escaping ((T) -> Void) throws -> Void = { _ in }
+    ) -> AsyncThrowingStream<T, Error> {
+        let transport = self.transport
+        return AsyncThrowingStream { cont in
+            let handle = SocketHandle()
+            cont.onTermination = { _ in handle.cancel() }
+            queue.async {
+                var head: HTTPResponseHead?
+                var errBody = Data()
+                let emit: (T) -> Void = { cont.yield($0) }
+                do {
+                    try transport.run(request, handle: handle) { event in
+                        switch event {
+                        case .head(let h):
+                            head = h
+                        case .body(let b):
+                            if let h = head, (200..<300).contains(h.status) { try process(b, emit) } else { errBody.append(b) }
+                        case .end:
+                            guard let h = head else { break }
+                            if (200..<300).contains(h.status) {
+                                try finish(emit)
+                            } else {
+                                throw DockerError.http(status: h.status, message: Self.errorMessage(status: h.status, reason: h.reason, body: errBody))
+                            }
+                        }
+                        return true
+                    }
+                    cont.finish()
+                } catch is CancellationError {
+                    cont.finish()
+                } catch {
+                    cont.finish(throwing: error)
+                }
+            }
+        }
+    }
+
     // MARK: Daemon
 
     /// `false` when the socket is missing or refuses connections; other errors throw.
@@ -164,7 +207,18 @@ public final class DockerClient: DockerAPI, @unchecked Sendable {
 
     // MARK: Events
 
+    /// Long-lived NDJSON stream. Malformed lines are skipped.
     public func events() -> AsyncThrowingStream<DockerEvent, Error> {
-        AsyncThrowingStream { $0.finish(throwing: DockerError.notImplemented("events")) }
+        var splitter = NDJSONSplitter()
+        let handleLines: ([Data], (DockerEvent) -> Void) -> Void = { lines, emit in
+            for line in lines {
+                if let e = try? JSONDecoder().decode(DockerEvent.self, from: line) { emit(e) }
+            }
+        }
+        return stream(HTTPRequest(method: "GET", target: "/events")) { data, emit in
+            handleLines(splitter.feed(data), emit)
+        } finish: { emit in
+            handleLines(splitter.finish(), emit)
+        }
     }
 }
