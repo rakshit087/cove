@@ -31,7 +31,7 @@ struct VMUnavailableView: View {
                         .padding(.vertical, 6)
                         .background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
                     HStack {
-                        Button("Copy Command") {
+                        Button("Copy") {
                             NSPasteboard.general.clearContents()
                             NSPasteboard.general.setString(Self.installCommand, forType: .string)
                         }
