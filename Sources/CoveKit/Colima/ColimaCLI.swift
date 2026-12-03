@@ -95,7 +95,10 @@ public final class ColimaCLI: ColimaControlling, @unchecked Sendable {
 
     // MARK: ColimaControlling (remaining members implemented in later commits)
 
-    public func listProfiles() async throws -> [ColimaProfile] { throw ColimaError.notImplemented("listProfiles") }
+    public func listProfiles() async throws -> [ColimaProfile] {
+        let r = try await runChecked(["list", "--json"], timeout: Timeout.query)
+        return try ColimaParsing.parseProfiles(Data(r.stdout.utf8))
+    }
     public func status(profile: String) async throws -> ColimaStatus { throw ColimaError.notImplemented("status") }
     public func start(profile: String, options: ColimaStartOptions) -> AsyncThrowingStream<String, Error> {
         AsyncThrowingStream { $0.finish(throwing: ColimaError.notImplemented("start")) }
