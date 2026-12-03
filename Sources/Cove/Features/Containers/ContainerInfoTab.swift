@@ -1,0 +1,125 @@
+import SwiftUI
+import CoveKit
+
+struct ContainerInfoTab: View {
+    let container: ContainerSummary
+    let docker: any DockerAPI
+
+    @State private var detail: ContainerDetail?
+    @State private var loadError: String?
+
+    var body: some View {
+        Group {
+            if let detail {
+                form(detail)
+            } else if let loadError {
+                ContentUnavailableView("Could Not Load Details", systemImage: "exclamationmark.triangle",
+                                       description: Text(loadError))
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .task(id: container.state + container.status) {
+            do {
+                detail = try await docker.inspectContainer(id: container.id)
+                loadError = nil
+            } catch is CancellationError {
+            } catch { loadError = error.localizedDescription }
+        }
+    }
+
+    private func form(_ d: ContainerDetail) -> some View {
+        Form {
+            Section("General") {
+                LabeledContent("ID") {
+                    HStack(spacing: 4) {
+                        Text(String(d.id.prefix(12))).font(.body.monospaced()).textSelection(.enabled)
+                        Button { Clipboard.copy(d.id) } label: { Image(systemName: "doc.on.doc") }
+                            .buttonStyle(.borderless).help("Copy full ID")
+                    }
+                }
+                LabeledContent("Image", value: d.config?.image ?? container.image)
+                LabeledContent("State") {
+                    HStack(spacing: 6) {
+                        StatusDot(state: container.state)
+                        Text(d.state?.status ?? container.state)
+                    }
+                }
+                if let created = d.created { LabeledContent("Created", value: Self.date(created)) }
+                if let started = d.state?.startedAt, d.state?.running == true {
+                    LabeledContent("Started", value: Self.date(started))
+                }
+                if let cmd = Self.command(d) { LabeledContent("Command") { Text(cmd).font(.body.monospaced()).textSelection(.enabled) } }
+            }
+
+            let ports = ContainerListLogic.publishedPorts(container)
+            if !ports.isEmpty {
+                Section("Ports") {
+                    ForEach(ports, id: \.self) { p in
+                        LabeledContent(Fmt.port(p)) {
+                            if let pub = p.publicPort {
+                                Button("Open") { Browser.open(port: pub) }.buttonStyle(.link)
+                            }
+                        }
+                    }
+                }
+            }
+
+            let nets = (d.networkSettings?.networks ?? [:]).sorted { $0.key < $1.key }
+            if !nets.isEmpty {
+                Section("Networks") {
+                    ForEach(nets, id: \.key) { name, ep in
+                        LabeledContent(name) {
+                            Text(ep.ipAddress.flatMap { $0.isEmpty ? nil : $0 } ?? "—").font(.body.monospaced()).textSelection(.enabled)
+                        }
+                    }
+                }
+            }
+
+            if let mounts = d.mounts, !mounts.isEmpty {
+                Section("Mounts") {
+                    ForEach(Array(mounts.enumerated()), id: \.offset) { _, m in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(m.destination ?? "").textSelection(.enabled)
+                            Text("\(m.source ?? "") · \(m.type ?? "")\(m.rw == false ? " · read-only" : "")")
+                                .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                        }
+                    }
+                }
+            }
+
+            if let env = d.config?.env, !env.isEmpty {
+                Section {
+                    DisclosureGroup("Environment (\(env.count))") {
+                        ForEach(env, id: \.self) { Text($0).font(.caption.monospaced()).textSelection(.enabled) }
+                    }
+                }
+            }
+
+            let labels = (d.config?.labels ?? container.labels).sorted { $0.key < $1.key }
+            if !labels.isEmpty {
+                Section {
+                    DisclosureGroup("Labels (\(labels.count))") {
+                        ForEach(labels, id: \.key) { k, v in
+                            LabeledContent(k) { Text(v).textSelection(.enabled) }.font(.caption)
+                        }
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private static func command(_ d: ContainerDetail) -> String? {
+        let parts = (d.config?.entrypoint ?? []) + (d.config?.cmd ?? [])
+        return parts.isEmpty ? nil : parts.joined(separator: " ")
+    }
+
+    private static func date(_ iso: String) -> String {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let g = ISO8601DateFormatter()
+        guard let d = f.date(from: iso) ?? g.date(from: iso) else { return iso }
+        return d.formatted(date: .abbreviated, time: .standard)
+    }
+}

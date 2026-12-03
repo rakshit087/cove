@@ -12,8 +12,11 @@ struct ContainersView: View {
 
 private struct ContainersScreen: View {
     @State private var store: ContainersStore
+    @State private var showInspector = true
+    private let docker: any DockerAPI
 
     init(docker: any DockerAPI) {
+        self.docker = docker
         _store = State(initialValue: ContainersStore(docker: docker))
     }
 
@@ -24,6 +27,10 @@ private struct ContainersScreen: View {
             .overlay { emptyState(layout) }
             .searchable(text: $store.query, prompt: "Search containers")
             .navigationTitle("Containers")
+            .inspector(isPresented: $showInspector) {
+                ContainerDetailView(container: store.container(id: store.selection), docker: docker)
+                    .inspectorColumnWidth(min: 300, ideal: 400, max: 700)
+            }
             .task { await store.run() }
             .toolbar { toolbar }
             .alert("Docker Error", isPresented: Binding(get: { store.errorMessage != nil },
@@ -116,6 +123,11 @@ private struct ContainersScreen: View {
             }
             .keyboardShortcut("r", modifiers: .command)
             .help("Refresh (⌘R)")
+
+            Button { showInspector.toggle() } label: {
+                Label("Details", systemImage: "sidebar.trailing")
+            }
+            .help("Show or hide details")
         }
     }
 }
