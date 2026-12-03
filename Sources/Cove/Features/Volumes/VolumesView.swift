@@ -7,6 +7,7 @@ struct VolumesView: View {
     @State private var selection = Set<VolumeRow.ID>()
     @State private var sortOrder = [KeyPathComparator(\VolumeRow.name)]
     @State private var searchText = ""
+    @State private var showCreate = false
 
     init(docker: any DockerAPI) {
         self.docker = docker
@@ -41,7 +42,20 @@ struct VolumesView: View {
         }
         .navigationTitle("Volumes")
         .searchable(text: $searchText, prompt: "Filter volumes")
+        .sheet(isPresented: $showCreate) {
+            CreateNameSheet(
+                title: "New Volume", fieldLabel: "Name", placeholder: "my-volume",
+                footnote: "Letters, numbers, underscore, dot and dash. Must start with a letter or number.",
+                validate: { name in
+                    VolumesStore.isValidName(name) ? nil : "Use letters, numbers, “_”, “.” or “-”, starting with a letter or number."
+                },
+                create: { try await store.create(name: $0) })
+        }
         .toolbar {
+            ToolbarItem {
+                Button { showCreate = true } label: { Label("New Volume…", systemImage: "plus") }
+                    .help("Create a volume")
+            }
             ToolbarItem {
                 Button { Task { await store.load() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
                     .keyboardShortcut("r", modifiers: .command)
