@@ -7,6 +7,7 @@ struct ImagesView: View {
     @State private var selection = Set<ImageRow.ID>()
     @State private var sortOrder = [KeyPathComparator(\ImageRow.repository)]
     @State private var searchText = ""
+    @State private var showPull = false
 
     init(docker: any DockerAPI) {
         self.docker = docker
@@ -39,7 +40,14 @@ struct ImagesView: View {
         }
         .navigationTitle("Images")
         .searchable(text: $searchText, prompt: "Filter images")
+        .sheet(isPresented: $showPull) {
+            PullImageSheet(docker: docker) { Task { await store.load() } }
+        }
         .toolbar {
+            ToolbarItem {
+                Button { showPull = true } label: { Label("Pull Image…", systemImage: "arrow.down.circle") }
+                    .help("Pull an image from a registry")
+            }
             ToolbarItem {
                 Button { Task { await store.load() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
                     .keyboardShortcut("r", modifiers: .command)
