@@ -1,35 +1,145 @@
 import Foundation
 
 /// Docker Engine API client over a Unix domain socket (e.g. ~/.colima/default/docker.sock).
-/// STUB: implemented by the Docker client work item.
+/// Thin: request building and error mapping only; parsing lives in the Docker/* helper types.
 public final class DockerClient: DockerAPI, @unchecked Sendable {
     public let socketPath: String
+    private let transport: UnixSocketHTTP
+    /// Concurrent so long-lived streams (events, log follow) never starve short requests.
+    private let queue = DispatchQueue(label: "cove.docker.io", qos: .userInitiated, attributes: .concurrent)
 
     public init(socketPath: String) {
         self.socketPath = socketPath
+        self.transport = UnixSocketHTTP(socketPath: socketPath)
     }
 
-    public func ping() async throws -> Bool { throw DockerError.notImplemented("ping") }
-    public func listContainers(all: Bool) async throws -> [ContainerSummary] { throw DockerError.notImplemented("listContainers") }
-    public func inspectContainer(id: String) async throws -> ContainerDetail { throw DockerError.notImplemented("inspectContainer") }
-    public func startContainer(id: String) async throws { throw DockerError.notImplemented("startContainer") }
-    public func stopContainer(id: String) async throws { throw DockerError.notImplemented("stopContainer") }
-    public func restartContainer(id: String) async throws { throw DockerError.notImplemented("restartContainer") }
-    public func removeContainer(id: String, force: Bool) async throws { throw DockerError.notImplemented("removeContainer") }
+    // MARK: Request plumbing
+
+    static func encodePath(_ s: String) -> String {
+        var allowed = CharacterSet.urlPathAllowed
+        allowed.remove(charactersIn: "/")
+        return s.addingPercentEncoding(withAllowedCharacters: allowed) ?? s
+    }
+
+    static func encodeQueryValue(_ s: String) -> String {
+        s.addingPercentEncoding(withAllowedCharacters: CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")) ?? s
+    }
+
+    static func target(_ path: String, _ query: [(String, String)] = []) -> String {
+        guard !query.isEmpty else { return path }
+        return path + "?" + query.map { "\($0.0)=\(encodeQueryValue($0.1))" }.joined(separator: "&")
+    }
+
+    static func errorMessage(status: Int, reason: String, body: Data) -> String {
+        if let obj = try? JSONSerialization.jsonObject(with: body) as? [String: Any], let m = obj["message"] as? String {
+            return m
+        }
+        let text = String(decoding: body, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? reason : text
+    }
+
+    private func perform(_ request: HTTPRequest) async throws -> HTTPResponse {
+        let handle = SocketHandle()
+        let transport = self.transport
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (cont: CheckedContinuation<HTTPResponse, Error>) in
+                queue.async {
+                    do { cont.resume(returning: try transport.perform(request, handle: handle)) }
+                    catch { cont.resume(throwing: error) }
+                }
+            }
+        } onCancel: {
+            handle.cancel()
+        }
+    }
+
+    /// Runs a request and throws `DockerError.http` unless the status is 2xx (or in `allow`).
+    @discardableResult
+    private func send(_ method: String, _ path: String, query: [(String, String)] = [],
+                      json: Data? = nil, allow: Set<Int> = []) async throws -> HTTPResponse {
+        var headers: [String: String] = [:]
+        if json != nil { headers["Content-Type"] = "application/json" }
+        let req = HTTPRequest(method: method, target: Self.target(path, query), headers: headers, body: json)
+        let res = try await perform(req)
+        guard (200..<300).contains(res.status) || allow.contains(res.status) else {
+            throw DockerError.http(status: res.status, message: Self.errorMessage(status: res.status, reason: res.head.reason, body: res.body))
+        }
+        return res
+    }
+
+    private func decode<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
+        do { return try JSONDecoder().decode(T.self, from: data) }
+        catch { throw DockerError.decoding("\(T.self): \(error)") }
+    }
+
+    private func get<T: Decodable>(_ path: String, query: [(String, String)] = [], as type: T.Type) async throws -> T {
+        try decode(T.self, from: try await send("GET", path, query: query).body)
+    }
+
+    // MARK: Daemon
+
+    /// `false` when the socket is missing or refuses connections; other errors throw.
+    public func ping() async throws -> Bool {
+        do {
+            let res = try await perform(HTTPRequest(method: "GET", target: "/_ping"))
+            return (200..<300).contains(res.status)
+        } catch DockerError.socketUnavailable {
+            return false
+        }
+    }
+
+    // MARK: Containers
+
+    public func listContainers(all: Bool) async throws -> [ContainerSummary] {
+        try await get("/containers/json", query: [("all", all ? "1" : "0")], as: [ContainerSummary].self)
+    }
+
+    public func inspectContainer(id: String) async throws -> ContainerDetail {
+        try await get("/containers/\(Self.encodePath(id))/json", as: ContainerDetail.self)
+    }
+
+    public func startContainer(id: String) async throws {
+        try await send("POST", "/containers/\(Self.encodePath(id))/start", allow: [304])
+    }
+
+    public func stopContainer(id: String) async throws {
+        try await send("POST", "/containers/\(Self.encodePath(id))/stop", allow: [304])
+    }
+
+    public func restartContainer(id: String) async throws {
+        try await send("POST", "/containers/\(Self.encodePath(id))/restart", allow: [304])
+    }
+
+    public func removeContainer(id: String, force: Bool) async throws {
+        try await send("DELETE", "/containers/\(Self.encodePath(id))", query: [("force", force ? "1" : "0")])
+    }
+
     public func logs(id: String, tail: Int, follow: Bool) -> AsyncThrowingStream<LogLine, Error> {
         AsyncThrowingStream { $0.finish(throwing: DockerError.notImplemented("logs")) }
     }
+
+    // MARK: Images
+
     public func listImages() async throws -> [ImageSummary] { throw DockerError.notImplemented("listImages") }
     public func removeImage(id: String, force: Bool) async throws { throw DockerError.notImplemented("removeImage") }
     public func pullImage(reference: String) -> AsyncThrowingStream<PullProgress, Error> {
         AsyncThrowingStream { $0.finish(throwing: DockerError.notImplemented("pullImage")) }
     }
+
+    // MARK: Volumes
+
     public func listVolumes() async throws -> [DockerVolume] { throw DockerError.notImplemented("listVolumes") }
     public func createVolume(name: String) async throws -> DockerVolume { throw DockerError.notImplemented("createVolume") }
     public func removeVolume(name: String, force: Bool) async throws { throw DockerError.notImplemented("removeVolume") }
+
+    // MARK: Networks
+
     public func listNetworks() async throws -> [DockerNetwork] { throw DockerError.notImplemented("listNetworks") }
     public func createNetwork(name: String) async throws { throw DockerError.notImplemented("createNetwork") }
     public func removeNetwork(id: String) async throws { throw DockerError.notImplemented("removeNetwork") }
+
+    // MARK: Events
+
     public func events() -> AsyncThrowingStream<DockerEvent, Error> {
         AsyncThrowingStream { $0.finish(throwing: DockerError.notImplemented("events")) }
     }
