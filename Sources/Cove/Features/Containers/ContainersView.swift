@@ -32,6 +32,13 @@ private struct ContainersScreen: View {
                     .inspectorColumnWidth(min: 300, ideal: 400, max: 700)
             }
             .task { await store.run() }
+            .background {
+                // ⌘⌥⌫: delete the selection without confirmation.
+                Button("Delete Without Confirmation") { store.deleteNow(selected) }
+                    .keyboardShortcut(.delete, modifiers: [.command, .option])
+                    .disabled(selected.isEmpty)
+                    .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
+            }
             .toolbar { toolbar }
             .alert("Docker Error", isPresented: Binding(get: { store.errorMessage != nil },
                                                         set: { if !$0 { store.errorMessage = nil } })) {
@@ -100,6 +107,8 @@ private struct ContainersScreen: View {
         }
     }
 
+    private var selected: [ContainerSummary] { store.container(id: store.selection).map { [$0] } ?? [] }
+
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItemGroup {
@@ -123,6 +132,13 @@ private struct ContainersScreen: View {
             }
             .keyboardShortcut("r", modifiers: .command)
             .help("Refresh (⌘R)")
+
+            Button { store.confirmDelete(selected) } label: {
+                Label("Delete", systemImage: "trash")
+            }
+            .keyboardShortcut(.delete, modifiers: .command)
+            .disabled(selected.isEmpty)
+            .help("Delete selected container (⌘⌫)")
 
             Button { showInspector.toggle() } label: {
                 Label("Details", systemImage: "sidebar.trailing")
