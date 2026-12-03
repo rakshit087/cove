@@ -22,6 +22,13 @@ struct ContentView: View {
             detail
                 .navigationTitle(model.selection?.title ?? "Cove")
         }
+        .toolbar {
+            ToolbarItem(placement: .navigation) { ProfilePicker() }
+            ToolbarItemGroup(placement: .primaryAction) {
+                VMStatePill(state: model.vmState)
+                VMPowerControl()
+            }
+        }
         .alert("Something went wrong", isPresented: errorPresented) {
             if model.offerForceStop {
                 Button("Force Stop", role: .destructive) { model.stop(force: true) }
