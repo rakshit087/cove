@@ -29,3 +29,9 @@ COVE_DOCKER_SOCKET=$HOME/.colima/default/docker.sock swift test --filter CoveInt
 ```
 
 Design source: the "Colima desktop GUI" research report (Obsidian vault).
+
+Dev mode without Colima: point the app at any Docker socket (profile list is faked):
+
+```bash
+COVE_DEV_DOCKER_SOCKET=$HOME/.orbstack/run/docker.sock build/Cove.app/Contents/MacOS/Cove
+```

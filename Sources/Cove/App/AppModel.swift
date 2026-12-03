@@ -67,8 +67,15 @@ final class AppModel {
 
     static func live() -> AppModel {
         let model: AppModel
-        if ProcessInfo.processInfo.environment["COVE_MOCK"] == "1" {
+        let env = ProcessInfo.processInfo.environment
+        if env["COVE_MOCK"] == "1" {
             model = .preview()
+        } else if let socket = env["COVE_DEV_DOCKER_SOCKET"], !socket.isEmpty {
+            // Dev mode: fake Colima profile, real Docker daemon at `socket` (e.g. OrbStack's).
+            // Lets the screens run against a real engine when colima is not installed.
+            let colima = MockColima(profiles: [ColimaProfile(name: "default", status: "Running", arch: "aarch64",
+                                                             cpus: 4, memory: 8 << 30, disk: 100 << 30, runtime: "docker")])
+            model = AppModel(colima: colima, makeDocker: { _ in DockerClient(socketPath: socket) })
         } else {
             model = AppModel(colima: ColimaCLI(), makeDocker: { DockerClient(socketPath: $0) })
         }
