@@ -7,19 +7,28 @@ struct ProfilePicker: View {
 
     var body: some View {
         @Bindable var model = model
-        Picker("Profile", selection: $model.selectedProfile) {
-            ForEach(names, id: \.self) { name in
-                Label {
-                    Text(name)
-                } icon: {
-                    Image(systemName: "circle.fill")
-                        .symbolRenderingMode(.palette)
-                        .foregroundStyle(color(for: name))
+        Menu {
+            Picker("Profile", selection: $model.selectedProfile) {
+                ForEach(names, id: \.self) { name in
+                    Label {
+                        Text(name)
+                    } icon: {
+                        Image(systemName: "circle.fill")
+                            .symbolRenderingMode(.palette)
+                            .foregroundStyle(color(for: name))
+                    }
+                    .tag(name)
                 }
-                .tag(name)
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } label: {
+            HStack(spacing: 6) {
+                StatusDot(color: color(for: model.selectedProfile))
+                Text(model.selectedProfile)
             }
         }
-        .pickerStyle(.menu)
+        .menuIndicator(.visible)
         .help("Colima profile")
         .disabled(model.vmState.isBusy)
     }
@@ -80,6 +89,7 @@ struct VMPowerControl: View {
             } primaryAction: {
                 model.start()
             }
+            .labelStyle(.titleAndIcon)
             .help("Start the Colima VM")
         case .running, .stopping, .stuck:
             Menu {
@@ -93,6 +103,7 @@ struct VMPowerControl: View {
             } primaryAction: {
                 model.stop(force: model.vmState == .stuck)
             }
+            .labelStyle(.titleAndIcon)
             .help(model.vmState == .stuck ? "Force stop the stuck VM" : "Stop the Colima VM")
         }
     }
