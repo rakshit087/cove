@@ -1,0 +1,65 @@
+import SwiftUI
+import CoveKit
+
+/// Read-only details of the selected profile, from `colima status`.
+struct ProfileSettingsView: View {
+    @Environment(AppModel.self) private var model
+    @State private var status: ColimaStatus?
+    @State private var failed = false
+
+    var body: some View {
+        Form {
+            Section("Profile") {
+                LabeledContent("Name", value: model.selectedProfile)
+                LabeledContent("State", value: model.vmState.label)
+            }
+            if let status {
+                Section("Virtual Machine") {
+                    row("Driver", status.driver)
+                    row("Architecture", status.arch)
+                    row("Runtime", status.runtime)
+                    row("Mount type", status.mountType)
+                    row("IP address", status.ipAddress)
+                    row("Docker socket", status.dockerSocket, monospaced: true)
+                }
+                Section("Resources") {
+                    row("CPUs", status.cpu.map(String.init))
+                    row("Memory", status.memory.map(Fmt.bytes))
+                    row("Disk", status.disk.map(Fmt.bytes))
+                }
+            } else {
+                Section {
+                    Text(failed ? "Start the profile to see its details." : "Loading…")
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .task(id: "\(model.selectedProfile)-\(model.vmState.rawValue)") { await load() }
+    }
+
+    @ViewBuilder
+    private func row(_ title: String, _ value: String?, monospaced: Bool = false) -> some View {
+        LabeledContent(title) {
+            Text(value ?? "—")
+                .font(monospaced ? .system(.body, design: .monospaced) : .body)
+                .textSelection(.enabled)
+                .lineLimit(1)
+                .truncationMode(.middle)
+        }
+    }
+
+    private func load() async {
+        do {
+            status = try await model.colima.status(profile: model.selectedProfile)
+            failed = false
+        } catch {
+            status = nil
+            failed = true
+        }
+    }
+}
+
+#Preview {
+    ProfileSettingsView().environment(AppModel.preview()).frame(width: 480, height: 420)
+}
