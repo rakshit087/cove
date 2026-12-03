@@ -157,8 +157,19 @@ public final class DockerClient: DockerAPI, @unchecked Sendable {
         try await send("DELETE", "/containers/\(Self.encodePath(id))", query: [("force", force ? "1" : "0")])
     }
 
+    /// Non-TTY containers use Docker's multiplexed framing, TTY ones raw bytes; the demuxer sniffs which.
     public func logs(id: String, tail: Int, follow: Bool) -> AsyncThrowingStream<LogLine, Error> {
-        AsyncThrowingStream { $0.finish(throwing: DockerError.notImplemented("logs")) }
+        let target = Self.target("/containers/\(Self.encodePath(id))/logs", [
+            ("stdout", "1"), ("stderr", "1"),
+            ("tail", tail > 0 ? String(tail) : "all"),
+            ("follow", follow ? "1" : "0"),
+        ])
+        var demux = DockerLogDemuxer()
+        return stream(HTTPRequest(method: "GET", target: target)) { data, emit in
+            for line in demux.feed(data) { emit(line) }
+        } finish: { emit in
+            for line in demux.finish() { emit(line) }
+        }
     }
 
     // MARK: Images
