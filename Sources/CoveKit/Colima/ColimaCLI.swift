@@ -108,8 +108,29 @@ public final class ColimaCLI: ColimaControlling, @unchecked Sendable {
         guard r.exitCode == 0 else { throw ColimaError.notRunning(profile: profile) }
         return try ColimaParsing.parseStatus(Data(r.stdout.utf8))
     }
+    /// argv (without the binary) for `colima start`.
+    static func startArguments(profile: String, options o: ColimaStartOptions) -> [String] {
+        var a = ["start", profile]
+        if let v = o.cpus { a += ["--cpus", String(v)] }
+        if let v = o.memoryGiB { a += ["--memory", String(v)] }
+        if let v = o.diskGiB { a += ["--disk", String(v)] }
+        if let v = o.runtime { a += ["--runtime", v] }
+        if let v = o.vmType { a += ["--vm-type", v] }
+        if let v = o.mountType { a += ["--mount-type", v] }
+        if let v = o.kubernetes { a.append(v ? "--kubernetes" : "--kubernetes=false") }
+        if let v = o.rosetta { a.append(v ? "--vz-rosetta" : "--vz-rosetta=false") }
+        return a
+    }
+
     public func start(profile: String, options: ColimaStartOptions) -> AsyncThrowingStream<String, Error> {
-        AsyncThrowingStream { $0.finish(throwing: ColimaError.notImplemented("start")) }
+        guard let bin = binaryPath() else {
+            return AsyncThrowingStream { $0.finish(throwing: ColimaError.binaryNotFound) }
+        }
+        let args = Self.startArguments(profile: profile, options: options)
+        let command = Self.commandString(args)
+        return ProcessRunner.stream(executable: bin, arguments: args, environment: childEnvironment()) { code, tail in
+            ColimaError.commandFailed(command: command, exitCode: code, stderr: tail)
+        }
     }
     public func stop(profile: String, force: Bool) async throws { throw ColimaError.notImplemented("stop") }
     public func restart(profile: String) async throws { throw ColimaError.notImplemented("restart") }
