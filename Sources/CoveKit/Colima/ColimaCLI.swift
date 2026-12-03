@@ -99,7 +99,15 @@ public final class ColimaCLI: ColimaControlling, @unchecked Sendable {
         let r = try await runChecked(["list", "--json"], timeout: Timeout.query)
         return try ColimaParsing.parseProfiles(Data(r.stdout.utf8))
     }
-    public func status(profile: String) async throws -> ColimaStatus { throw ColimaError.notImplemented("status") }
+    public func status(profile: String) async throws -> ColimaStatus {
+        let bin = try requireBinary()
+        let args = ["status", profile, "--json"]
+        let r = try await ProcessRunner.run(executable: bin, arguments: args,
+                                            environment: childEnvironment(), timeout: Timeout.query)
+        // colima exits non-zero when the VM is not running.
+        guard r.exitCode == 0 else { throw ColimaError.notRunning(profile: profile) }
+        return try ColimaParsing.parseStatus(Data(r.stdout.utf8))
+    }
     public func start(profile: String, options: ColimaStartOptions) -> AsyncThrowingStream<String, Error> {
         AsyncThrowingStream { $0.finish(throwing: ColimaError.notImplemented("start")) }
     }
