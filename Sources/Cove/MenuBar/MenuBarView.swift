@@ -54,7 +54,7 @@ struct MenuBarView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(model.selectedProfile).font(.headline)
                 HStack(spacing: 5) {
-                    StatusDot(color: model.vmState.tint, size: 7)
+                    ColorDot(color: model.vmState.tint, size: 7)
                     Text(model.vmState.label).font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -108,7 +108,7 @@ struct MenuBarView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     ForEach(containers) { container in
-                        ContainerRow(container: container,
+                        MenuBarContainerRow(container: container,
                                      onStop: { act { try await $0.stopContainer(id: container.id) } },
                                      onRestart: { act { try await $0.restartContainer(id: container.id) } })
                     }
@@ -167,7 +167,7 @@ struct MenuBarView: View {
     }
 }
 
-private struct ContainerRow: View {
+private struct MenuBarContainerRow: View {
     let container: ContainerSummary
     let onStop: () -> Void
     let onRestart: () -> Void
@@ -176,7 +176,7 @@ private struct ContainerRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            StatusDot(color: .green, size: 7)
+            ColorDot(color: .green, size: 7)
             VStack(alignment: .leading, spacing: 1) {
                 Text(container.displayName).lineLimit(1)
                 Text(container.image).font(.caption).foregroundStyle(.secondary).lineLimit(1)

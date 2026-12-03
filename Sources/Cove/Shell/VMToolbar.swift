@@ -24,7 +24,7 @@ struct ProfilePicker: View {
             .labelsHidden()
         } label: {
             HStack(spacing: 6) {
-                StatusDot(color: color(for: model.selectedProfile))
+                ColorDot(color: color(for: model.selectedProfile))
                 Text(model.selectedProfile)
             }
         }
@@ -54,7 +54,7 @@ struct VMStatePill: View {
             if state.isBusy {
                 ProgressView().controlSize(.mini)
             } else {
-                StatusDot(color: state.tint)
+                ColorDot(color: state.tint)
             }
             Text(state.label)
                 .font(.callout)

@@ -8,7 +8,7 @@ struct SidebarFooter: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
-                StatusDot(color: model.vmState.tint)
+                ColorDot(color: model.vmState.tint)
                 Text(model.selectedProfile)
                     .font(.callout.weight(.medium))
                     .lineLimit(1)
