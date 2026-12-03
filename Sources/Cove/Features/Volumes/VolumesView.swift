@@ -1,11 +1,135 @@
 import SwiftUI
 import CoveKit
 
-/// PLACEHOLDER: replaced by the Volumes feature work item.
 struct VolumesView: View {
     let docker: any DockerAPI
+    @State private var store: VolumesStore
+    @State private var selection = Set<VolumeRow.ID>()
+    @State private var sortOrder = [KeyPathComparator(\VolumeRow.name)]
+    @State private var searchText = ""
+    @State private var showCreate = false
+    @State private var pendingDelete: [String] = []
+
+    init(docker: any DockerAPI) {
+        self.docker = docker
+        _store = State(initialValue: VolumesStore(docker: docker))
+    }
+
+    private var rows: [VolumeRow] {
+        var result = store.volumes
+        let q = searchText.trimmingCharacters(in: .whitespaces).lowercased()
+        if !q.isEmpty {
+            result = result.filter { $0.name.lowercased().contains(q) || $0.project.lowercased().contains(q) || $0.driver.lowercased().contains(q) }
+        }
+        return result.sorted(using: sortOrder)
+    }
 
     var body: some View {
-        ContentUnavailableView("Volumes", systemImage: "externaldrive", description: Text("Coming soon."))
+        let rows = rows
+        Group {
+            if store.hasLoaded && store.volumes.isEmpty {
+                ContentUnavailableView("No Volumes", systemImage: "externaldrive",
+                                       description: Text("Volumes hold container data that outlives the container."))
+            } else if store.hasLoaded && rows.isEmpty {
+                ContentUnavailableView.search(text: searchText)
+            } else {
+                table(rows)
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if store.hasLoaded && !store.volumes.isEmpty {
+                TableFooter(text: "\(rows.count) volume\(rows.count == 1 ? "" : "s")")
+            }
+        }
+        .navigationTitle("Volumes")
+        .searchable(text: $searchText, prompt: "Filter volumes")
+        .sheet(isPresented: $showCreate) {
+            CreateNameSheet(
+                title: "New Volume", fieldLabel: "Name", placeholder: "my-volume",
+                footnote: "Letters, numbers, underscore, dot and dash. Must start with a letter or number.",
+                validate: { name in
+                    VolumesStore.isValidName(name) ? nil : "Use letters, numbers, “_”, “.” or “-”, starting with a letter or number."
+                },
+                create: { try await store.create(name: $0) })
+        }
+        .confirmationDialog(deleteTitle, isPresented: Binding(get: { !pendingDelete.isEmpty }, set: { if !$0 { pendingDelete = [] } }),
+                            titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                let names = pendingDelete
+                selection.subtract(names)
+                Task { await store.delete(names) }
+            }
+        } message: {
+            Text("The data in the volume is permanently lost. Volumes used by a container cannot be deleted.")
+        }
+        .toolbar {
+            ToolbarItem {
+                Button { requestDelete(selection) } label: { Label("Delete", systemImage: "trash") }
+                    .disabled(selection.isEmpty)
+                    .help("Delete the selected volumes")
+            }
+            ToolbarItem {
+                Button { showCreate = true } label: { Label("New Volume…", systemImage: "plus") }
+                    .help("Create a volume")
+            }
+            ToolbarItem {
+                Button { Task { await store.load() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
+                    .keyboardShortcut("r", modifiers: .command)
+                    .help("Refresh volumes (⌘R)")
+            }
+        }
+        .refreshOnDockerEvents(docker, types: ["volume"]) { await store.load() }
+        .errorAlert("Volume Error", message: $store.errorMessage)
     }
+
+    private var deleteTitle: String {
+        pendingDelete.count == 1 ? "Delete volume “\(pendingDelete[0])”?" : "Delete \(pendingDelete.count) volumes?"
+    }
+
+    private func requestDelete(_ names: Set<VolumeRow.ID>) {
+        pendingDelete = store.volumes.map(\.name).filter { names.contains($0) }
+    }
+
+    private func table(_ rows: [VolumeRow]) -> some View {
+        Table(rows, selection: $selection, sortOrder: $sortOrder) {
+            TableColumn("Name", value: \.name) { row in
+                Text(row.name).lineLimit(1)
+            }
+            .width(min: 120, ideal: 200)
+            TableColumn("Driver", value: \.driver) { row in
+                Text(row.driver).foregroundStyle(.secondary)
+            }
+            .width(min: 60, ideal: 80)
+            TableColumn("Compose Project", value: \.project) { row in
+                Text(row.project.isEmpty ? "—" : row.project).foregroundStyle(.secondary).lineLimit(1)
+            }
+            .width(min: 100, ideal: 140)
+            TableColumn("Created", value: \.created) { row in
+                Text(row.hasCreated ? row.created.formatted(.relative(presentation: .named, unitsStyle: .abbreviated)) : "—")
+                    .foregroundStyle(.secondary)
+            }
+            .width(min: 80, ideal: 110)
+            TableColumn("Mountpoint", value: \.mountpoint) { row in
+                Text(row.mountpoint)
+                    .font(.system(.body, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .help(row.mountpoint)
+            }
+            .width(min: 160, ideal: 300)
+        }
+        .onDeleteCommand { requestDelete(selection) }
+        .contextMenu(forSelectionType: VolumeRow.ID.self) { ids in
+            if let name = ids.first {
+                Button("Copy Name", systemImage: "doc.on.doc") { Pasteboard.copy(name) }
+                Divider()
+                Button("Delete…", systemImage: "trash", role: .destructive) { requestDelete(ids) }
+            }
+        }
+    }
+}
+
+#Preview("Volumes") {
+    NavigationStack { VolumesView(docker: MockDocker()) }.frame(width: 860, height: 360)
 }
