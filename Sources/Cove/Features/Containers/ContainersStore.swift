@@ -51,9 +51,13 @@ final class ContainersStore {
             hasLoaded = true
             if let s = selection, !containers.contains(where: { $0.id == s }) { selection = nil }
         } catch is CancellationError {
-        } catch {
+        } catch DockerError.socketUnavailable {
+            // The VM is going away; the shell switches to its stopped state. No alert.
             hasLoaded = true
-            errorMessage = error.localizedDescription
+        } catch {
+            // Only the first load alerts; background refresh failures keep the last list.
+            if !hasLoaded { errorMessage = error.localizedDescription }
+            hasLoaded = true
         }
     }
 
