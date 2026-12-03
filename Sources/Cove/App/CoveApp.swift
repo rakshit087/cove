@@ -23,6 +23,20 @@ struct CoveApp: App {
                         .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
                 }
             }
+            CommandMenu("VM") {
+                Button("Start") { model.start() }
+                    .keyboardShortcut("s", modifiers: [.command, .option])
+                    .disabled(!(model.vmState == .stopped || model.vmState == .unknown))
+                Button("Stop") { model.stop() }
+                    .keyboardShortcut(".", modifiers: [.command, .option])
+                    .disabled(model.vmState != .running && model.vmState != .stuck)
+                Button("Restart") { model.restart() }
+                    .keyboardShortcut("r", modifiers: [.command, .option])
+                    .disabled(model.vmState != .running)
+                Divider()
+                Button("Force Stop") { model.stop(force: true) }
+                    .disabled(model.vmState == .stopped || model.vmState == .notInstalled)
+            }
         }
 
         MenuBarExtra(isInserted: $showMenuBarIcon) {
