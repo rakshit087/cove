@@ -1,0 +1,20 @@
+import Testing
+import Foundation
+@testable import CoveKit
+
+@Suite struct ModelDecodingTests {
+    @Test func decodesContainerSummaryWithMissingFields() throws {
+        let json = #"[{"Id":"abc","Names":["/web"],"Image":"nginx","Created":1,"State":"running","Status":"Up","Ports":null,"Labels":null}]"#
+        let list = try JSONDecoder().decode([ContainerSummary].self, from: Data(json.utf8))
+        #expect(list.first?.displayName == "web")
+        #expect(list.first?.ports.isEmpty == true)
+        #expect(list.first?.isRunning == true)
+    }
+
+    @Test func decodesColimaStatus() throws {
+        let json = #"{"display_name":"colima","driver":"vz","arch":"aarch64","runtime":"docker","docker_socket":"unix:///Users/x/.colima/default/docker.sock","kubernetes":false,"cpu":4,"memory":8589934592,"disk":107374182400}"#
+        let s = try JSONDecoder().decode(ColimaStatus.self, from: Data(json.utf8))
+        #expect(s.cpu == 4)
+        #expect(s.dockerSocket?.hasSuffix("docker.sock") == true)
+    }
+}
