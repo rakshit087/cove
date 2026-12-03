@@ -1,11 +1,97 @@
 import SwiftUI
 import CoveKit
 
-/// PLACEHOLDER: replaced by the Images feature work item.
 struct ImagesView: View {
     let docker: any DockerAPI
+    @State private var store: ImagesStore
+    @State private var selection = Set<ImageRow.ID>()
+    @State private var sortOrder = [KeyPathComparator(\ImageRow.repository)]
+    @State private var searchText = ""
+
+    init(docker: any DockerAPI) {
+        self.docker = docker
+        _store = State(initialValue: ImagesStore(docker: docker))
+    }
+
+    private var rows: [ImageRow] {
+        var result = store.images
+        let q = searchText.trimmingCharacters(in: .whitespaces).lowercased()
+        if !q.isEmpty {
+            result = result.filter { $0.repository.lowercased().contains(q) || $0.tag.lowercased().contains(q) || $0.shortID.contains(q) }
+        }
+        return result.sorted(using: sortOrder)
+    }
 
     var body: some View {
-        ContentUnavailableView("Images", systemImage: "square.stack.3d.up", description: Text("Coming soon."))
+        let rows = rows
+        Group {
+            if store.hasLoaded && store.images.isEmpty {
+                ContentUnavailableView("No Images", systemImage: "square.stack.3d.up",
+                                       description: Text("Images you pull or build will appear here."))
+            } else if store.hasLoaded && rows.isEmpty {
+                ContentUnavailableView.search(text: searchText)
+            } else {
+                table(rows)
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if store.hasLoaded && !store.images.isEmpty { TableFooter(text: footerText(rows)) }
+        }
+        .navigationTitle("Images")
+        .searchable(text: $searchText, prompt: "Filter images")
+        .toolbar {
+            ToolbarItem {
+                Button { Task { await store.load() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
+                    .keyboardShortcut("r", modifiers: .command)
+                    .help("Refresh images (⌘R)")
+            }
+        }
+        .refreshOnDockerEvents(docker, types: ["image"]) { await store.load() }
+        .errorAlert("Image Error", message: $store.errorMessage)
     }
+
+    private func footerText(_ rows: [ImageRow]) -> String {
+        let total = rows.reduce(Int64(0)) { $0 + $1.size }
+        let count = "\(rows.count) image\(rows.count == 1 ? "" : "s")"
+        return "\(count), \(Fmt.bytes(total))"
+    }
+
+    private func table(_ rows: [ImageRow]) -> some View {
+        Table(rows, selection: $selection, sortOrder: $sortOrder) {
+            TableColumn("Repository", value: \.repository) { row in
+                Text(row.repository).foregroundStyle(row.isDangling ? .secondary : .primary).lineLimit(1)
+            }
+            .width(min: 140, ideal: 220)
+            TableColumn("Tag", value: \.tag) { row in
+                Text(row.tag).foregroundStyle(row.isDangling ? .secondary : .primary).lineLimit(1)
+            }
+            .width(min: 60, ideal: 110)
+            TableColumn("Image ID", value: \.shortID) { row in
+                Text(row.shortID).font(.system(.body, design: .monospaced)).foregroundStyle(.secondary)
+            }
+            .width(min: 100, ideal: 120)
+            TableColumn("Created", value: \.created) { row in
+                Text(Fmt.relative(unixSeconds: row.created)).foregroundStyle(.secondary)
+            }
+            .width(min: 70, ideal: 100)
+            TableColumn("Size", value: \.size) { row in
+                Text(Fmt.bytes(row.size)).monospacedDigit().foregroundStyle(.secondary)
+            }
+            .width(min: 70, ideal: 90)
+            TableColumn("In Use", value: \.inUse) { row in
+                Text(row.inUse == 0 ? "—" : "\(row.inUse)").monospacedDigit().foregroundStyle(.secondary)
+            }
+            .width(min: 50, ideal: 70)
+        }
+        .contextMenu(forSelectionType: ImageRow.ID.self) { ids in
+            if let row = store.images.first(where: { ids.contains($0.id) }) {
+                Button("Copy ID", systemImage: "doc.on.doc") { Pasteboard.copy(row.id) }
+                if !row.isDangling { Button("Copy Tag", systemImage: "tag") { Pasteboard.copy(row.reference) } }
+            }
+        }
+    }
+}
+
+#Preview("Images") {
+    NavigationStack { ImagesView(docker: MockDocker()) }.frame(width: 860, height: 420)
 }
