@@ -182,8 +182,34 @@ public final class DockerClient: DockerAPI, @unchecked Sendable {
         try await send("DELETE", "/images/\(Self.encodePath(id))", query: [("force", force ? "1" : "0")])
     }
 
+    /// Splits `repo[:tag]` / `repo@sha256:...` (registry ports respected) into `fromImage` and `tag`.
+    static func splitImageReference(_ ref: String) -> (image: String, tag: String?) {
+        if ref.contains("@") { return (ref, nil) }
+        let lastSlash = ref.lastIndex(of: "/") ?? ref.startIndex
+        if let colon = ref[lastSlash...].lastIndex(of: ":") {
+            return (String(ref[..<colon]), String(ref[ref.index(after: colon)...]))
+        }
+        return (ref, "latest")
+    }
+
+    /// NDJSON progress. A message carrying `error` is yielded, then ends the stream with an error.
     public func pullImage(reference: String) -> AsyncThrowingStream<PullProgress, Error> {
-        AsyncThrowingStream { $0.finish(throwing: DockerError.notImplemented("pullImage")) }
+        let (image, tag) = Self.splitImageReference(reference)
+        var query = [("fromImage", image)]
+        if let tag { query.append(("tag", tag)) }
+        var splitter = NDJSONSplitter()
+        let handleLines: ([Data], (PullProgress) -> Void) throws -> Void = { lines, emit in
+            for line in lines {
+                guard let p = try? JSONDecoder().decode(PullProgress.self, from: line) else { continue }
+                emit(p)
+                if let err = p.error, !err.isEmpty { throw DockerError.http(status: 500, message: err) }
+            }
+        }
+        return stream(HTTPRequest(method: "POST", target: Self.target("/images/create", query))) { data, emit in
+            try handleLines(splitter.feed(data), emit)
+        } finish: { emit in
+            try handleLines(splitter.finish(), emit)
+        }
     }
 
     // MARK: Volumes
