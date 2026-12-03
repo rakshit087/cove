@@ -93,7 +93,7 @@ public final class ColimaCLI: ColimaControlling, @unchecked Sendable {
         s.split(whereSeparator: \.isNewline).suffix(n).joined(separator: "\n")
     }
 
-    // MARK: ColimaControlling (remaining members implemented in later commits)
+    // MARK: ColimaControlling
 
     public func listProfiles() async throws -> [ColimaProfile] {
         let r = try await runChecked(["list", "--json"], timeout: Timeout.query)
@@ -132,8 +132,17 @@ public final class ColimaCLI: ColimaControlling, @unchecked Sendable {
             ColimaError.commandFailed(command: command, exitCode: code, stderr: tail)
         }
     }
-    public func stop(profile: String, force: Bool) async throws { throw ColimaError.notImplemented("stop") }
-    public func restart(profile: String) async throws { throw ColimaError.notImplemented("restart") }
-    public func delete(profile: String) async throws { throw ColimaError.notImplemented("delete") }
+    public func stop(profile: String, force: Bool) async throws {
+        try await runChecked(["stop", profile] + (force ? ["--force"] : []), timeout: Timeout.stop)
+    }
+
+    public func restart(profile: String) async throws {
+        try await runChecked(["restart", profile], timeout: Timeout.long)
+    }
+
+    /// Never passes `--data`: the profile's container data is kept.
+    public func delete(profile: String) async throws {
+        try await runChecked(["delete", profile, "--force"], timeout: Timeout.long)
+    }
     public func dockerSocketPath(profile: String) -> String { "\(colimaHome)/\(profile)/docker.sock" }
 }
