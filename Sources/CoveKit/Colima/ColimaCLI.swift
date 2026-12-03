@@ -1,19 +1,100 @@
 import Foundation
 
 /// Wraps the `colima` command-line tool.
-/// STUB: implemented by the Colima service work item.
 public final class ColimaCLI: ColimaControlling, @unchecked Sendable {
     /// Override for tests (e.g. a fake colima shell script). nil = auto-detect.
     public let explicitBinaryPath: String?
     /// COLIMA_HOME; defaults to ~/.colima.
     public let colimaHome: String
+    /// Places to look when no explicit path is given (GUI apps do not inherit the shell PATH).
+    public let discoveryCandidates: [String]
+    /// Value of the `PATH` env var used as a last-resort search; nil = process PATH.
+    public let discoveryPATH: String?
 
-    public init(binaryPath: String? = nil, colimaHome: String? = nil) {
-        self.explicitBinaryPath = binaryPath
-        self.colimaHome = colimaHome ?? (NSHomeDirectory() + "/.colima")
+    public static let defaultCandidates: [String] = [
+        "/opt/homebrew/bin/colima",
+        "/usr/local/bin/colima",
+        NSHomeDirectory() + "/.local/bin/colima",
+        "/run/current-system/sw/bin/colima",
+    ]
+
+    /// PATH handed to child processes: colima itself calls `limactl` and `docker`.
+    public static let childPATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+
+    enum Timeout {
+        static let query: TimeInterval = 15
+        static let stop: TimeInterval = 120
+        static let long: TimeInterval = 300
     }
 
-    public func binaryPath() -> String? { explicitBinaryPath }
+    public init(binaryPath: String? = nil, colimaHome: String? = nil,
+                discoveryCandidates: [String] = ColimaCLI.defaultCandidates,
+                discoveryPATH: String? = nil) {
+        self.explicitBinaryPath = binaryPath
+        self.colimaHome = colimaHome ?? (NSHomeDirectory() + "/.colima")
+        self.discoveryCandidates = discoveryCandidates
+        self.discoveryPATH = discoveryPATH
+    }
+
+    // MARK: Discovery
+
+    /// First executable among `candidates`, then each `PATH` entry; nil if none.
+    static func discover(candidates: [String], path: String?) -> String? {
+        let fm = FileManager.default
+        func ok(_ p: String) -> Bool {
+            var isDir: ObjCBool = false
+            return fm.fileExists(atPath: p, isDirectory: &isDir) && !isDir.boolValue && fm.isExecutableFile(atPath: p)
+        }
+        for c in candidates where ok(c) { return c }
+        for dir in (path ?? ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":") {
+            let p = String(dir) + "/colima"
+            if ok(p) { return p }
+        }
+        return nil
+    }
+
+    public func binaryPath() -> String? {
+        if let explicit = explicitBinaryPath {
+            return FileManager.default.isExecutableFile(atPath: explicit) ? explicit : nil
+        }
+        return Self.discover(candidates: discoveryCandidates, path: discoveryPATH)
+    }
+
+    /// Environment for child processes.
+    func childEnvironment() -> [String: String] {
+        var env = ProcessInfo.processInfo.environment
+        let existing = env["PATH"].map { ":" + $0 } ?? ""
+        env["PATH"] = Self.childPATH + existing
+        if colimaHome != NSHomeDirectory() + "/.colima" { env["COLIMA_HOME"] = colimaHome }
+        return env
+    }
+
+    func requireBinary() throws -> String {
+        guard let b = binaryPath() else { throw ColimaError.binaryNotFound }
+        return b
+    }
+
+    static func commandString(_ args: [String]) -> String { (["colima"] + args).joined(separator: " ") }
+
+    /// Runs a colima command to completion; non-zero exit -> commandFailed.
+    @discardableResult
+    func runChecked(_ args: [String], timeout: TimeInterval) async throws -> ProcessResult {
+        let bin = try requireBinary()
+        let result = try await ProcessRunner.run(executable: bin, arguments: args,
+                                                 environment: childEnvironment(), timeout: timeout)
+        guard result.exitCode == 0 else {
+            throw ColimaError.commandFailed(command: Self.commandString(args), exitCode: result.exitCode,
+                                            stderr: Self.lastLines(result.stderr))
+        }
+        return result
+    }
+
+    static func lastLines(_ s: String, _ n: Int = 20) -> String {
+        s.split(whereSeparator: \.isNewline).suffix(n).joined(separator: "\n")
+    }
+
+    // MARK: ColimaControlling (remaining members implemented in later commits)
+
     public func listProfiles() async throws -> [ColimaProfile] { throw ColimaError.notImplemented("listProfiles") }
     public func status(profile: String) async throws -> ColimaStatus { throw ColimaError.notImplemented("status") }
     public func start(profile: String, options: ColimaStartOptions) -> AsyncThrowingStream<String, Error> {
