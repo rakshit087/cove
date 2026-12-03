@@ -18,3 +18,10 @@ import Foundation
         #expect(s.dockerSocket?.hasSuffix("docker.sock") == true)
     }
 }
+
+@Suite struct FormattingTests {
+    @Test func vmSizeIsBinary() {
+        #expect(Fmt.vmSize(2 << 30) == "2 GB")
+        #expect(Fmt.vmSize(20 << 30) == "20 GB")
+    }
+}

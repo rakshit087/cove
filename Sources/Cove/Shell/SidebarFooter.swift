@@ -38,8 +38,8 @@ struct SidebarFooter: View {
         guard let p = model.currentProfile else { return nil }
         var parts: [String] = []
         if let cpus = p.cpus { parts.append("\(cpus) CPU") }
-        if let mem = p.memory { parts.append(Fmt.bytes(mem)) }
-        if let disk = p.disk { parts.append(Fmt.bytes(disk) + " disk") }
+        if let mem = p.memory { parts.append(Fmt.vmSize(mem)) }
+        if let disk = p.disk { parts.append(Fmt.vmSize(disk) + " disk") }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }

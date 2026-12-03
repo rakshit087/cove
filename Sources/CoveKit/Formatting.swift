@@ -6,6 +6,11 @@ public enum Fmt {
         ByteCountFormatter.string(fromByteCount: n, countStyle: .file)
     }
 
+    /// 1024-based, matching how Colima sizes VMs ("2 GB" for 2 GiB of memory).
+    public static func vmSize(_ n: Int64) -> String {
+        ByteCountFormatter.string(fromByteCount: n, countStyle: .memory)
+    }
+
     public static func relative(unixSeconds: Int64, now: Date = .now) -> String {
         let f = RelativeDateTimeFormatter()
         f.unitsStyle = .abbreviated

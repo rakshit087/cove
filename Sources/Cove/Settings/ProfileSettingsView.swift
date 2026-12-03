@@ -24,8 +24,8 @@ struct ProfileSettingsView: View {
                 }
                 Section("Resources") {
                     row("CPUs", status.cpu.map(String.init))
-                    row("Memory", status.memory.map(Fmt.bytes))
-                    row("Disk", status.disk.map(Fmt.bytes))
+                    row("Memory", status.memory.map(Fmt.vmSize))
+                    row("Disk", status.disk.map(Fmt.vmSize))
                 }
             } else {
                 Section {
