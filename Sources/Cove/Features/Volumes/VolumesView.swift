@@ -8,6 +8,7 @@ struct VolumesView: View {
     @State private var sortOrder = [KeyPathComparator(\VolumeRow.name)]
     @State private var searchText = ""
     @State private var showCreate = false
+    @State private var pendingDelete: [String] = []
 
     init(docker: any DockerAPI) {
         self.docker = docker
@@ -51,7 +52,22 @@ struct VolumesView: View {
                 },
                 create: { try await store.create(name: $0) })
         }
+        .confirmationDialog(deleteTitle, isPresented: Binding(get: { !pendingDelete.isEmpty }, set: { if !$0 { pendingDelete = [] } }),
+                            titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                let names = pendingDelete
+                selection.subtract(names)
+                Task { await store.delete(names) }
+            }
+        } message: {
+            Text("The data in the volume is permanently lost. Volumes used by a container cannot be deleted.")
+        }
         .toolbar {
+            ToolbarItem {
+                Button { requestDelete(selection) } label: { Label("Delete", systemImage: "trash") }
+                    .disabled(selection.isEmpty)
+                    .help("Delete the selected volumes")
+            }
             ToolbarItem {
                 Button { showCreate = true } label: { Label("New Volume…", systemImage: "plus") }
                     .help("Create a volume")
@@ -64,6 +80,14 @@ struct VolumesView: View {
         }
         .refreshOnDockerEvents(docker, types: ["volume"]) { await store.load() }
         .errorAlert("Volume Error", message: $store.errorMessage)
+    }
+
+    private var deleteTitle: String {
+        pendingDelete.count == 1 ? "Delete volume “\(pendingDelete[0])”?" : "Delete \(pendingDelete.count) volumes?"
+    }
+
+    private func requestDelete(_ names: Set<VolumeRow.ID>) {
+        pendingDelete = store.volumes.map(\.name).filter { names.contains($0) }
     }
 
     private func table(_ rows: [VolumeRow]) -> some View {
@@ -95,9 +119,12 @@ struct VolumesView: View {
             }
             .width(min: 160, ideal: 300)
         }
+        .onDeleteCommand { requestDelete(selection) }
         .contextMenu(forSelectionType: VolumeRow.ID.self) { ids in
             if let name = ids.first {
                 Button("Copy Name", systemImage: "doc.on.doc") { Pasteboard.copy(name) }
+                Divider()
+                Button("Delete…", systemImage: "trash", role: .destructive) { requestDelete(ids) }
             }
         }
     }
