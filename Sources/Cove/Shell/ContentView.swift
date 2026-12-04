@@ -24,10 +24,7 @@ struct ContentView: View {
         }
         .toolbar {
             ToolbarItem(placement: .navigation) { ProfilePicker() }
-            ToolbarItemGroup(placement: .primaryAction) {
-                VMStatePill(state: model.vmState)
-                VMPowerControl()
-            }
+            ToolbarItem(placement: .primaryAction) { VMPowerControl() }
         }
         .alert("Something went wrong", isPresented: errorPresented) {
             if model.offerForceStop {

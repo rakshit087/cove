@@ -1,22 +1,12 @@
 import SwiftUI
 import CoveKit
 
-/// Bottom of the sidebar: selected profile, status dot, and its CPU / memory / disk allocation.
+/// Bottom of the sidebar: the selected profile's CPU / memory / disk allocation.
 struct SidebarFooter: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                ColorDot(color: model.vmState.tint)
-                Text(model.selectedProfile)
-                    .font(.callout.weight(.medium))
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-                Text(model.vmState.label)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+        Group {
             if let resources {
                 Text(resources)
                     .font(.caption)
@@ -30,7 +20,7 @@ struct SidebarFooter: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.bar)
         .overlay(alignment: .top) { Divider() }
-        .help("Selected Colima profile and its allocated resources")
+        .help("Resources allocated to the selected Colima profile")
         .accessibilityElement(children: .combine)
     }
 

@@ -45,28 +45,6 @@ struct ProfilePicker: View {
     }
 }
 
-/// Capsule showing the VM state of the selected profile.
-struct VMStatePill: View {
-    let state: VMState
-
-    var body: some View {
-        HStack(spacing: 6) {
-            if state.isBusy {
-                ProgressView().controlSize(.mini)
-            } else {
-                ColorDot(color: state.tint)
-            }
-            Text(state.label)
-                .font(.callout)
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 3)
-        .background(.quaternary, in: Capsule())
-        .help("VM state: \(state.label)")
-        .accessibilityElement(children: .combine)
-    }
-}
-
 /// Start / Stop button. Its menu holds Restart, Force Stop and Delete.
 struct VMPowerControl: View {
     @Environment(AppModel.self) private var model

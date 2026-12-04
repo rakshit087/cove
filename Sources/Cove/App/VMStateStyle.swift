@@ -2,7 +2,7 @@ import SwiftUI
 import CoveKit
 
 extension VMState {
-    /// Short label shown in the toolbar pill and menu bar.
+    /// Short label shown in the menu bar.
     var label: String {
         switch self {
         case .unknown: "Checking…"
