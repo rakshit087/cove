@@ -12,7 +12,7 @@ struct ContainersView: View {
 
 private struct ContainersScreen: View {
     @State private var store: ContainersStore
-    @AppStorage("showContainerInspector") private var showInspector = true
+    @State private var tab: ContainerDetailTab = .info
     private let docker: any DockerAPI
 
     init(docker: any DockerAPI) {
@@ -23,26 +23,34 @@ private struct ContainersScreen: View {
     var body: some View {
         @Bindable var store = store
         let layout = store.layout
-        containerList(layout)
-            .overlay { emptyState(layout) }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if store.hasLoaded && !store.containers.isEmpty { TableFooter(text: footerText) }
-            }
-            .listHeader(text: $store.query, prompt: "Search containers") { controls }
+        // Fixed-width list, then the detail pane, which is always shown and takes the rest.
+        HStack(spacing: 0) {
+            containerList(layout)
+                .overlay { emptyState(layout) }
+                .listHeader(text: $store.query, prompt: "Search containers") { controls }
+                .frame(width: Self.listWidth)
+            Divider()
+            ContainerDetailView(container: store.container(id: store.selection), docker: docker,
+                                store: store, tab: $tab)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
             .navigationTitle("Containers")
-            .inspector(isPresented: $showInspector) {
-                ContainerDetailView(container: store.container(id: store.selection), docker: docker, store: store)
-                    .inspectorColumnWidth(min: 280, ideal: 380, max: 700)
-            }
+            .navigationSubtitle(subtitle)
             .task { await store.run() }
             .background {
-                // ⌘⌥⌫: delete the selection without confirmation.
-                Button("Delete Without Confirmation") { store.deleteNow(selected) }
-                    .keyboardShortcut(.delete, modifiers: [.command, .option])
-                    .disabled(selected.isEmpty)
-                    .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
+                // ⌘⌫ asks before deleting the selection; ⌘⌥⌫ deletes it without asking.
+                Group {
+                    Button("Delete…") { store.confirmDelete(selected) }
+                        .keyboardShortcut(.delete, modifiers: .command)
+                    Button("Delete Without Confirmation") { store.deleteNow(selected) }
+                        .keyboardShortcut(.delete, modifiers: [.command, .option])
+                }
+                .disabled(selected.isEmpty)
+                .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
             }
-            .toolbar { VMToolbarItems() }
+            .toolbar {
+                VMToolbarItems()
+            }
             .alert("Docker Error", isPresented: Binding(get: { store.errorMessage != nil },
                                                         set: { if !$0 { store.errorMessage = nil } })) {
                 Button("OK") { store.errorMessage = nil }
@@ -82,6 +90,8 @@ private struct ContainersScreen: View {
         .listStyle(.inset)
     }
 
+    static let listWidth: CGFloat = 360
+
     /// Collapse key for the standalone group; NUL keeps it apart from any compose project name.
     private static let standaloneKey = "\u{0}standalone"
 
@@ -119,10 +129,13 @@ private struct ContainersScreen: View {
         }
     }
 
-    private var footerText: String {
+    /// "3 of 4 running" under the title; empty until the first load.
+    private var subtitle: String {
+        guard store.hasLoaded else { return "" }
         let total = store.containers.count
         let running = store.containers.filter(\.isRunning).count
-        return "\(total) container\(total == 1 ? "" : "s"), \(running) running"
+        if total == 0 { return "No containers" }
+        return running == 0 ? "None running" : "\(running) of \(total) running"
     }
 
     private var selected: [ContainerSummary] { store.container(id: store.selection).map { [$0] } ?? [] }
@@ -136,30 +149,18 @@ private struct ContainersScreen: View {
                     ForEach(ContainerSort.allCases) { Text($0.rawValue).tag($0) }
                 }
                 .pickerStyle(.inline)
+                Divider()
+                Toggle("Show Stopped Containers", isOn: Bindable(store).showStopped)
             } label: {
-                Label("Sort", systemImage: "arrow.up.arrow.down")
+                Label("View Options", systemImage: "line.3.horizontal.decrease")
             }
-            .help("Sort containers")
-
-            HeaderToggle(isOn: Bindable(store).showStopped, title: "Show Stopped", systemImage: "eye")
-            .help("Show stopped containers")
+            .help("Sort and filter containers")
 
             Button { Task { await store.refresh() } } label: {
                 Label("Refresh", systemImage: "arrow.clockwise")
             }
             .keyboardShortcut("r", modifiers: .command)
             .help("Refresh (⌘R)")
-
-            Button { store.confirmDelete(selected) } label: {
-                Label("Delete", systemImage: "trash")
-            }
-            .keyboardShortcut(.delete, modifiers: .command)
-            .disabled(selected.isEmpty)
-            .help("Delete selected container (⌘⌫)")
-
-            HeaderToggle(isOn: $showInspector, title: "Inspector", systemImage: "sidebar.right")
-                .keyboardShortcut("i", modifiers: [.command, .option])
-                .help(showInspector ? "Hide the inspector (⌥⌘I)" : "Show the inspector (⌥⌘I)")
         }
     }
 }

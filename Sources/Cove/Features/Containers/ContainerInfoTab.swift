@@ -38,7 +38,9 @@ struct ContainerInfoTab: View {
                             .buttonStyle(.borderless).help("Copy full ID")
                     }
                 }
-                LabeledContent("Image", value: d.config?.image ?? container.image)
+                LabeledContent("Image") {
+                    Text(d.config?.image ?? container.image).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+                }
                 LabeledContent("State") {
                     HStack(spacing: 6) {
                         StatusDot(state: container.state)
@@ -49,7 +51,12 @@ struct ContainerInfoTab: View {
                 if let started = d.state?.startedAt, d.state?.running == true {
                     LabeledContent("Started", value: Self.date(started))
                 }
-                if let cmd = Self.command(d) { LabeledContent("Command") { Text(cmd).font(.body.monospaced()).textSelection(.enabled) } }
+                if let cmd = Self.command(d) {
+                    LabeledContent("Command") {
+                        Text(cmd).font(.body.monospaced()).lineLimit(2).truncationMode(.middle)
+                            .textSelection(.enabled).help(cmd)
+                    }
+                }
             }
 
             let ports = ContainerListLogic.publishedPorts(container)

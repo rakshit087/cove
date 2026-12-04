@@ -6,24 +6,40 @@ enum ContainerDetailTab: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
-/// Inspector content for the selected container.
+/// Detail pane for the selected container. The Info / Logs switch lives in the window toolbar.
 struct ContainerDetailView: View {
     let container: ContainerSummary?
     let docker: any DockerAPI
     let store: ContainersStore
-    @State private var tab: ContainerDetailTab = .info
+    @Binding var tab: ContainerDetailTab
 
     var body: some View {
+        VStack(spacing: 0) {
+            tabBar
+            content
+        }
+    }
+
+    /// Info / Logs, centred over the pane on the same line as the list's search bar.
+    private var tabBar: some View {
+        Picker("View", selection: $tab) {
+            ForEach(ContainerDetailTab.allCases) { Text($0.rawValue).tag($0) }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .controlSize(.large)
+        .fixedSize()
+        .disabled(container == nil)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+    }
+
+    @ViewBuilder
+    private var content: some View {
         if let container {
             VStack(spacing: 0) {
+                Divider()
                 header(container)
-                Picker("Tab", selection: $tab) {
-                    ForEach(ContainerDetailTab.allCases) { Text($0.rawValue).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .padding(.horizontal, 12)
-                .padding(.bottom, 10)
                 Divider()
                 Group {
                     switch tab {
@@ -35,19 +51,14 @@ struct ContainerDetailView: View {
                 .id(container.id)
             }
         } else {
-            VStack(spacing: 8) {
-                Image(systemName: "shippingbox")
-                    .font(.system(size: 28, weight: .light))
+            VStack(spacing: 6) {
+                Text("No Selection")
+                    .font(.title.weight(.semibold))
                     .foregroundStyle(.tertiary)
-                Text("No Container Selected")
-                    .font(.headline)
-                    .foregroundStyle(.secondary)
                 Text("Select a container to see its details and logs.")
                     .font(.callout)
                     .foregroundStyle(.tertiary)
-                    .multilineTextAlignment(.center)
             }
-            .padding(24)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
@@ -82,8 +93,7 @@ struct ContainerDetailView: View {
             }
             .modifier(PanelControlStyle(size: .regular))
         }
-        .padding(.horizontal, 14)
-        .padding(.top, 12)
-        .padding(.bottom, 10)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
     }
 }

@@ -1,6 +1,7 @@
 import SwiftUI
 import CoveKit
 
+/// Two-line list row: name over image and status, then ports and always-visible Start/Stop and Delete.
 struct ContainerRow: View {
     let container: ContainerSummary
     let isBusy: Bool
@@ -8,60 +9,52 @@ struct ContainerRow: View {
     var onToggle: () -> Void
     var onDelete: () -> Void
 
-    @State private var hovering = false
-
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 10) {
             StatusDot(state: container.state)
-            // When space is short the image name gives way first: full, then shortened, then hidden.
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) { name; image.fixedSize() }
-                HStack(spacing: 8) { name; image.frame(minWidth: 56, alignment: .leading) }
-                name
+            VStack(alignment: .leading, spacing: 2) {
+                Text(container.displayName)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                HStack(spacing: 4) {
+                    Text(container.image).truncationMode(.middle)
+                    Text("·")
+                    Text(container.status).layoutPriority(1)
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
             }
-            .layoutPriority(2)
-            Spacer(minLength: 8)
-            ForEach(ContainerListLogic.publishedPorts(container).prefix(3), id: \.self) { p in
-                if let pub = p.publicPort { PortCapsule(port: pub) }
+            .help("\(container.displayName)\n\(container.image)\n\(container.status)")
+            Spacer(minLength: 6)
+            if let port = ContainerListLogic.publishedPorts(container).first?.publicPort {
+                PortCapsule(port: port)
             }
-            Text(container.status)
-                .font(.callout).foregroundStyle(.secondary).lineLimit(1)
-                .frame(minWidth: 90, alignment: .trailing)
-                .layoutPriority(1)
             actions
         }
-        .padding(.vertical, 1)
+        .padding(.vertical, 4)
         .contentShape(Rectangle())
-        .onHover { hovering = $0 }
-    }
-
-    private var name: some View {
-        Text(container.displayName).lineLimit(1)
-    }
-
-    private var image: some View {
-        Text(container.image).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-            .help(container.image)
     }
 
     private var actions: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: 4) {
             if isBusy {
-                ProgressView().controlSize(.small).frame(width: 22, height: 18)
+                ProgressView().controlSize(.small).frame(width: 20, height: 18)
             } else {
                 Button(action: onToggle) {
-                    Image(systemName: container.isRunning ? "stop.fill" : "play.fill")
+                    Label(container.isRunning ? "Stop" : "Start",
+                          systemImage: container.isRunning ? "stop.fill" : "play.fill")
                 }
                 .help(container.isRunning ? "Stop" : "Start")
-                Button(role: .destructive, action: onDelete) { Image(systemName: "trash") }
-                    .help("Delete…")
-                    .opacity(hovering || isSelected ? 1 : 0)
             }
+            Button(role: .destructive, action: onDelete) { Label("Delete…", systemImage: "trash") }
+                .help("Delete…")
+                .disabled(isBusy)
         }
         .buttonStyle(.borderless)
         .labelStyle(.iconOnly)
-        .opacity(hovering || isSelected || isBusy ? 1 : 0)
-        .frame(width: 50, alignment: .trailing)
+        .foregroundStyle(isSelected ? .primary : .secondary)
+        .frame(width: 48, alignment: .trailing)
     }
 }
 
@@ -96,7 +89,7 @@ struct ContainerGroupHeader: View {
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
-            .frame(width: 50, alignment: .trailing)
+            .frame(width: 48, alignment: .trailing)
             .help("Actions for \(title)")
         }
     }
