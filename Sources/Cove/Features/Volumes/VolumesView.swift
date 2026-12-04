@@ -107,7 +107,7 @@ struct VolumesView: View {
             }
             .width(min: 100, ideal: 140)
             TableColumn("Created", value: \.created) { row in
-                Text(row.hasCreated ? row.created.formatted(.relative(presentation: .named, unitsStyle: .abbreviated)) : "—")
+                Text(row.hasCreated ? Fmt.relative(unixSeconds: Int64(row.created.timeIntervalSince1970)) : "—")
                     .foregroundStyle(.secondary)
             }
             .width(min: 80, ideal: 110)

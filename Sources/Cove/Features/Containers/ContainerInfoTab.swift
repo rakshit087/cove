@@ -120,6 +120,6 @@ struct ContainerInfoTab: View {
         f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         let g = ISO8601DateFormatter()
         guard let d = f.date(from: iso) ?? g.date(from: iso) else { return iso }
-        return d.formatted(date: .abbreviated, time: .standard)
+        return d.formatted(date: .abbreviated, time: .shortened)
     }
 }
