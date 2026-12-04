@@ -22,10 +22,6 @@ struct ContentView: View {
             detail
                 .navigationTitle(model.selection?.title ?? "Cove")
         }
-        .toolbar {
-            ToolbarItem(placement: .navigation) { ProfilePicker() }
-            ToolbarItem(placement: .primaryAction) { VMPowerControl() }
-        }
         .alert("Something went wrong", isPresented: errorPresented) {
             if model.offerForceStop {
                 Button("Force Stop", role: .destructive) { model.stop(force: true) }
@@ -58,6 +54,7 @@ struct ContentView: View {
             .id(ObjectIdentifier(docker as AnyObject))
         } else {
             VMUnavailableView()
+                .toolbar { VMToolbarItems() }
         }
     }
 

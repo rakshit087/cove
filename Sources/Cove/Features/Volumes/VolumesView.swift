@@ -42,7 +42,16 @@ struct VolumesView: View {
             }
         }
         .navigationTitle("Volumes")
-        .searchable(text: $searchText, prompt: "Filter volumes")
+        .listHeader(text: $searchText, prompt: "Filter volumes") {
+            Button { requestDelete(selection) } label: { Label("Delete", systemImage: "trash") }
+                .disabled(selection.isEmpty)
+                .help("Delete the selected volumes")
+            Button { showCreate = true } label: { Label("New Volume…", systemImage: "plus") }
+                .help("Create a volume")
+            Button { Task { await store.load() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
+                .keyboardShortcut("r", modifiers: .command)
+                .help("Refresh volumes (⌘R)")
+        }
         .sheet(isPresented: $showCreate) {
             CreateNameSheet(
                 title: "New Volume", fieldLabel: "Name", placeholder: "my-volume",
@@ -62,22 +71,7 @@ struct VolumesView: View {
         } message: {
             Text("The data in the volume is permanently lost. Volumes used by a container cannot be deleted.")
         }
-        .toolbar {
-            ToolbarItem {
-                Button { requestDelete(selection) } label: { Label("Delete", systemImage: "trash") }
-                    .disabled(selection.isEmpty)
-                    .help("Delete the selected volumes")
-            }
-            ToolbarItem {
-                Button { showCreate = true } label: { Label("New Volume…", systemImage: "plus") }
-                    .help("Create a volume")
-            }
-            ToolbarItem {
-                Button { Task { await store.load() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
-                    .keyboardShortcut("r", modifiers: .command)
-                    .help("Refresh volumes (⌘R)")
-            }
-        }
+        .toolbar { VMToolbarItems() }
         .refreshOnDockerEvents(docker, types: ["volume"]) { await store.load() }
         .errorAlert("Volume Error", message: $store.errorMessage)
     }

@@ -67,7 +67,7 @@ struct VMPowerControl: View {
             } primaryAction: {
                 model.start()
             }
-            .labelStyle(.titleAndIcon)
+            .labelStyle(.iconOnly)
             .help("Start the Colima VM")
         case .running, .stopping, .stuck:
             Menu {
@@ -81,7 +81,7 @@ struct VMPowerControl: View {
             } primaryAction: {
                 model.stop(force: model.vmState == .stuck)
             }
-            .labelStyle(.titleAndIcon)
+            .labelStyle(.iconOnly)
             .help(model.vmState == .stuck ? "Force stop the stuck VM" : "Stop the Colima VM")
         }
     }
@@ -91,5 +91,22 @@ struct VMPowerControl: View {
             Label("Delete Profile…", systemImage: "trash")
         }
         .disabled(model.currentProfile == nil)
+    }
+}
+
+/// Profile picker, then the Start / Stop pill at the far right of the toolbar.
+/// Each screen adds this after its own items so the pill stays trailing-most.
+struct VMToolbarItems: ToolbarContent {
+    var body: some ToolbarContent {
+        if #available(macOS 26, *) {
+            ToolbarSpacer(.fixed, placement: .primaryAction)
+            ToolbarItem(placement: .primaryAction) { ProfilePicker() }
+            // Own glass capsule: the spacer splits it from the profile picker's group.
+            ToolbarSpacer(.fixed, placement: .primaryAction)
+            ToolbarItem(placement: .primaryAction) { VMPowerControl() }
+        } else {
+            ToolbarItem(placement: .primaryAction) { ProfilePicker() }
+            ToolbarItem(placement: .primaryAction) { VMPowerControl() }
+        }
     }
 }

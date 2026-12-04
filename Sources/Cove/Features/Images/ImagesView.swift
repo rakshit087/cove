@@ -49,30 +49,22 @@ struct ImagesView: View {
             if store.hasLoaded && !store.images.isEmpty { TableFooter(text: footerText(rows)) }
         }
         .navigationTitle("Images")
-        .searchable(text: $searchText, prompt: "Filter images")
+        .listHeader(text: $searchText, prompt: "Filter images") {
+            Button { showPull = true } label: { Label("Pull Image…", systemImage: "arrow.down.circle") }
+                .help("Pull an image from a registry")
+            HeaderToggle(isOn: $hideDangling, title: "Hide Untagged", systemImage: "eye.slash")
+                .help(hideDangling ? "Show untagged images" : "Hide untagged (<none>) images")
+            Button { requestDelete(selection, force: false) } label: { Label("Delete", systemImage: "trash") }
+                .disabled(selection.isEmpty)
+                .help("Delete the selected images")
+            Button { Task { await store.load() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
+                .keyboardShortcut("r", modifiers: .command)
+                .help("Refresh images (⌘R)")
+        }
         .sheet(isPresented: $showPull) {
             PullImageSheet(docker: docker) { Task { await store.load() } }
         }
-        .toolbar {
-            ToolbarItem {
-                Button { showPull = true } label: { Label("Pull Image…", systemImage: "arrow.down.circle") }
-                    .help("Pull an image from a registry")
-            }
-            ToolbarItem {
-                Toggle(isOn: $hideDangling) { Label("Hide Untagged", systemImage: "eye.slash") }
-                    .help(hideDangling ? "Show untagged images" : "Hide untagged (<none>) images")
-            }
-            ToolbarItem {
-                Button { requestDelete(selection, force: false) } label: { Label("Delete", systemImage: "trash") }
-                    .disabled(selection.isEmpty)
-                    .help("Delete the selected images")
-            }
-            ToolbarItem {
-                Button { Task { await store.load() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
-                    .keyboardShortcut("r", modifiers: .command)
-                    .help("Refresh images (⌘R)")
-            }
-        }
+        .toolbar { VMToolbarItems() }
         .confirmationDialog(deleteTitle, isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
                             titleVisibility: .visible, presenting: pendingDelete) { pending in
             Button(pending.force ? "Force Delete" : "Delete", role: .destructive) {

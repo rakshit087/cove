@@ -24,7 +24,7 @@ private struct ContainersScreen: View {
         let layout = store.layout
         containerList(layout)
             .overlay { emptyState(layout) }
-            .searchable(text: $store.query, prompt: "Search containers")
+            .listHeader(text: $store.query, prompt: "Search containers") { controls }
             .navigationTitle("Containers")
             .inspector(isPresented: .constant(true)) {
                 ContainerDetailView(container: store.container(id: store.selection), docker: docker)
@@ -38,7 +38,7 @@ private struct ContainersScreen: View {
                     .disabled(selected.isEmpty)
                     .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
             }
-            .toolbar { toolbar }
+            .toolbar { VMToolbarItems() }
             .alert("Docker Error", isPresented: Binding(get: { store.errorMessage != nil },
                                                         set: { if !$0 { store.errorMessage = nil } })) {
                 Button("OK") { store.errorMessage = nil }
@@ -108,9 +108,10 @@ private struct ContainersScreen: View {
 
     private var selected: [ContainerSummary] { store.container(id: store.selection).map { [$0] } ?? [] }
 
-    @ToolbarContentBuilder
-    private var toolbar: some ToolbarContent {
-        ToolbarItemGroup {
+    /// Sort, filter, refresh and delete, shown next to the search field.
+    @ViewBuilder
+    private var controls: some View {
+        Group {
             Menu {
                 Picker("Sort By", selection: Bindable(store).sort) {
                     ForEach(ContainerSort.allCases) { Text($0.rawValue).tag($0) }
@@ -121,9 +122,7 @@ private struct ContainersScreen: View {
             }
             .help("Sort containers")
 
-            Toggle(isOn: Bindable(store).showStopped) {
-                Label("Show Stopped", systemImage: "eye")
-            }
+            HeaderToggle(isOn: Bindable(store).showStopped, title: "Show Stopped", systemImage: "eye")
             .help("Show stopped containers")
 
             Button { Task { await store.refresh() } } label: {

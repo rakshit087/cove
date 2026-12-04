@@ -42,7 +42,16 @@ struct NetworksView: View {
             }
         }
         .navigationTitle("Networks")
-        .searchable(text: $searchText, prompt: "Filter networks")
+        .listHeader(text: $searchText, prompt: "Filter networks") {
+            Button { showCreate = true } label: { Label("New Network…", systemImage: "plus") }
+                .help("Create a network")
+            Button { requestDelete(selection) } label: { Label("Delete", systemImage: "trash") }
+                .disabled(!canDelete(selection))
+                .help(deleteHelp)
+            Button { Task { await store.load() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
+                .keyboardShortcut("r", modifiers: .command)
+                .help("Refresh networks (⌘R)")
+        }
         .sheet(isPresented: $showCreate) {
             CreateNameSheet(
                 title: "New Network", fieldLabel: "Name", placeholder: "my-network",
@@ -62,22 +71,7 @@ struct NetworksView: View {
         } message: {
             Text("Networks that containers are connected to cannot be deleted.")
         }
-        .toolbar {
-            ToolbarItem {
-                Button { showCreate = true } label: { Label("New Network…", systemImage: "plus") }
-                    .help("Create a network")
-            }
-            ToolbarItem {
-                Button { requestDelete(selection) } label: { Label("Delete", systemImage: "trash") }
-                    .disabled(!canDelete(selection))
-                    .help(deleteHelp)
-            }
-            ToolbarItem {
-                Button { Task { await store.load() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
-                    .keyboardShortcut("r", modifiers: .command)
-                    .help("Refresh networks (⌘R)")
-            }
-        }
+        .toolbar { VMToolbarItems() }
         .refreshOnDockerEvents(docker, types: ["network"]) { await store.load() }
         .errorAlert("Network Error", message: $store.errorMessage)
     }
