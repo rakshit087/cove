@@ -32,7 +32,7 @@ private struct ContainersScreen: View {
             .navigationTitle("Containers")
             .inspector(isPresented: $showInspector) {
                 ContainerDetailView(container: store.container(id: store.selection), docker: docker, store: store)
-                    .inspectorColumnWidth(min: 300, ideal: 400, max: 700)
+                    .inspectorColumnWidth(min: 280, ideal: 380, max: 700)
             }
             .task { await store.run() }
             .background {

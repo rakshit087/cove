@@ -130,6 +130,11 @@ struct MenuBarView: View {
                 Label("Open Cove", systemImage: "macwindow")
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
+            SettingsLink {
+                Label("Settings…", systemImage: "gearshape")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .keyboardShortcut(",")
             Button {
                 NSApp.terminate(nil)
             } label: {

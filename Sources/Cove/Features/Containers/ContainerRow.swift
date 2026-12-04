@@ -13,8 +13,13 @@ struct ContainerRow: View {
     var body: some View {
         HStack(spacing: 8) {
             StatusDot(state: container.state)
-            Text(container.displayName).lineLimit(1)
-            Text(container.image).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+            // When space is short the image name gives way first: full, then shortened, then hidden.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { name; image.fixedSize() }
+                HStack(spacing: 8) { name; image.frame(minWidth: 56, alignment: .leading) }
+                name
+            }
+            .layoutPriority(2)
             Spacer(minLength: 8)
             ForEach(ContainerListLogic.publishedPorts(container).prefix(3), id: \.self) { p in
                 if let pub = p.publicPort { PortCapsule(port: pub) }
@@ -22,11 +27,21 @@ struct ContainerRow: View {
             Text(container.status)
                 .font(.callout).foregroundStyle(.secondary).lineLimit(1)
                 .frame(minWidth: 90, alignment: .trailing)
+                .layoutPriority(1)
             actions
         }
         .padding(.vertical, 1)
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
+    }
+
+    private var name: some View {
+        Text(container.displayName).lineLimit(1)
+    }
+
+    private var image: some View {
+        Text(container.image).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+            .help(container.image)
     }
 
     private var actions: some View {

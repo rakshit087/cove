@@ -47,6 +47,7 @@ struct PortCapsule: View {
                 .font(.caption.monospacedDigit())
                 .padding(.horizontal, 6).padding(.vertical, 1)
                 .background(.quaternary, in: Capsule())
+                .fixedSize()
         }
         .buttonStyle(.plain)
         .help("Click to copy localhost:\(port). Right-click to open in browser.")

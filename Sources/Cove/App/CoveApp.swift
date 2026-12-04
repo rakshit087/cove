@@ -11,7 +11,7 @@ struct CoveApp: App {
         WindowGroup("Cove", id: "main") {
             ContentView()
                 .environment(model)
-                .frame(minWidth: 860, minHeight: 520)
+                .frame(minWidth: 960, minHeight: 540)
         }
         .windowToolbarStyle(.unified)
         .commands {
