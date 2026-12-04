@@ -5,13 +5,15 @@ struct SettingsView: View {
     var body: some View {
         TabView {
             GeneralSettingsView()
+                .frame(width: 500, height: 190)
                 .tabItem { Label("General", systemImage: "gearshape") }
             ProfileSettingsView()
+                .frame(width: 500, height: 640)
                 .tabItem { Label("Profile", systemImage: "cpu") }
             AdvancedSettingsView()
+                .frame(width: 500, height: 220)
                 .tabItem { Label("Advanced", systemImage: "wrench.and.screwdriver") }
         }
-        .frame(width: 500, height: 380)
     }
 }
 

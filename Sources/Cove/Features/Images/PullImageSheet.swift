@@ -75,15 +75,22 @@ struct PullImageSheet: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Form {
+        VStack(alignment: .leading, spacing: 16) {
+            SheetHeader(title: "Pull Image",
+                        subtitle: "Download an image from Docker Hub or another registry.",
+                        systemImage: "arrow.down.circle")
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Image").font(.callout.weight(.medium))
                 TextField("Image", text: $store.reference, prompt: Text("nginx:latest"))
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+                    .controlSize(.large)
                     .disabled(store.isPulling)
                     .onSubmit { store.start(onFinish: onFinish) }
+                Text("Use name:tag. Without a tag, latest is pulled.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
-            .formStyle(.grouped)
-            .scrollDisabled(true)
-            .frame(height: 80)
 
             if store.isPulling || !store.layers.isEmpty || store.summary != nil || store.errorMessage != nil {
                 progressList
@@ -113,6 +120,7 @@ struct PullImageSheet: View {
                         .keyboardShortcut(.defaultAction).disabled(!store.isValid)
                 }
             }
+            .controlSize(.large)
         }
         .padding(20)
         .frame(width: 480)

@@ -51,15 +51,16 @@ struct ImagesView: View {
         .navigationTitle("Images")
         .listHeader(text: $searchText, prompt: "Filter images") {
             Button { showPull = true } label: { Label("Pull Image…", systemImage: "arrow.down.circle") }
-                .help("Pull an image from a registry")
+                .keyboardShortcut("n", modifiers: .command)
+                .help("Pull an image from a registry (⌘N)")
             HeaderToggle(isOn: $hideDangling, title: "Hide Untagged", systemImage: "eye.slash")
                 .help(hideDangling ? "Show untagged images" : "Hide untagged (<none>) images")
-            Button { requestDelete(selection, force: false) } label: { Label("Delete", systemImage: "trash") }
-                .disabled(selection.isEmpty)
-                .help("Delete the selected images")
             Button { Task { await store.load() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
                 .keyboardShortcut("r", modifiers: .command)
                 .help("Refresh images (⌘R)")
+            Button { requestDelete(selection, force: false) } label: { Label("Delete", systemImage: "trash") }
+                .disabled(selection.isEmpty)
+                .help("Delete the selected images (⌘⌫)")
         }
         .sheet(isPresented: $showPull) {
             PullImageSheet(docker: docker) { Task { await store.load() } }

@@ -44,18 +44,21 @@ struct NetworksView: View {
         .navigationTitle("Networks")
         .listHeader(text: $searchText, prompt: "Filter networks") {
             Button { showCreate = true } label: { Label("New Network…", systemImage: "plus") }
-                .help("Create a network")
-            Button { requestDelete(selection) } label: { Label("Delete", systemImage: "trash") }
-                .disabled(!canDelete(selection))
-                .help(deleteHelp)
+                .keyboardShortcut("n", modifiers: .command)
+                .help("Create a network (⌘N)")
             Button { Task { await store.load() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
                 .keyboardShortcut("r", modifiers: .command)
                 .help("Refresh networks (⌘R)")
+            Button { requestDelete(selection) } label: { Label("Delete", systemImage: "trash") }
+                .disabled(!canDelete(selection))
+                .help(deleteHelp)
         }
         .sheet(isPresented: $showCreate) {
             CreateNameSheet(
                 title: "New Network", fieldLabel: "Name", placeholder: "my-network",
-                footnote: "Creates a bridge network. Letters, numbers, underscore, dot and dash.",
+                subtitle: "Containers on the same network can reach each other by name.",
+                systemImage: "network",
+                footnote: "Creates a bridge network. Use letters, numbers, underscore, dot and dash.",
                 validate: { name in
                     NetworksStore.isValidName(name) ? nil : "Use letters, numbers, “_”, “.” or “-”, starting with a letter or number."
                 },

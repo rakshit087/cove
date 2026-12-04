@@ -24,10 +24,13 @@ private struct ContainersScreen: View {
         let layout = store.layout
         containerList(layout)
             .overlay { emptyState(layout) }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if store.hasLoaded && !store.containers.isEmpty { TableFooter(text: footerText) }
+            }
             .listHeader(text: $store.query, prompt: "Search containers") { controls }
             .navigationTitle("Containers")
             .inspector(isPresented: .constant(true)) {
-                ContainerDetailView(container: store.container(id: store.selection), docker: docker)
+                ContainerDetailView(container: store.container(id: store.selection), docker: docker, store: store)
                     .inspectorColumnWidth(min: 300, ideal: 400, max: 700)
             }
             .task { await store.run() }
@@ -104,6 +107,12 @@ private struct ContainersScreen: View {
                 }
             }
         }
+    }
+
+    private var footerText: String {
+        let total = store.containers.count
+        let running = store.containers.filter(\.isRunning).count
+        return "\(total) container\(total == 1 ? "" : "s"), \(running) running"
     }
 
     private var selected: [ContainerSummary] { store.container(id: store.selection).map { [$0] } ?? [] }

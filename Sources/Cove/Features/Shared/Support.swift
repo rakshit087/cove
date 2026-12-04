@@ -23,6 +23,31 @@ struct TableFooter: View {
     }
 }
 
+/// Title and one-line explanation at the top of a sheet.
+struct SheetHeader: View {
+    let title: String
+    var subtitle: String?
+    var systemImage: String?
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            if let systemImage {
+                Image(systemName: systemImage)
+                    .font(.system(size: 22, weight: .regular))
+                    .foregroundStyle(.tint)
+                    .frame(width: 32, height: 32)
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.title3.weight(.semibold))
+                if let subtitle {
+                    Text(subtitle).font(.callout).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+}
+
 /// Sheet footer with Cancel and a default action.
 struct SheetButtons: View {
     let actionTitle: String
@@ -85,14 +110,15 @@ struct ListHeaderBar<Actions: View>: View {
 }
 
 /// Icon-only controls; Liquid Glass circles on macOS 26.
-private struct PanelControlStyle: ViewModifier {
+struct PanelControlStyle: ViewModifier {
+    var size: ControlSize = .large
     func body(content: Content) -> some View {
         let base = content
             .labelStyle(.iconOnly)
             .toggleStyle(.button)
             .menuStyle(.button)
             .menuIndicator(.hidden)
-            .controlSize(.large)
+            .controlSize(size)
         if #available(macOS 26, *) {
             base.buttonStyle(.glass).buttonBorderShape(.capsule)
         } else {

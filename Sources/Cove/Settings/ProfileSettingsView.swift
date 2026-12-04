@@ -9,9 +9,14 @@ struct ProfileSettingsView: View {
 
     var body: some View {
         Form {
-            Section("Profile") {
+            Section("Selected Profile") {
                 LabeledContent("Name", value: model.selectedProfile)
-                LabeledContent("State", value: model.vmState.label)
+                LabeledContent("State") {
+                    HStack(spacing: 6) {
+                        ColorDot(color: model.vmState.tint)
+                        Text(model.vmState.label)
+                    }
+                }
             }
             if let status {
                 Section("Virtual Machine") {
@@ -20,7 +25,7 @@ struct ProfileSettingsView: View {
                     row("Runtime", status.runtime)
                     row("Mount type", status.mountType)
                     row("IP address", status.ipAddress)
-                    row("Docker socket", status.dockerSocket, monospaced: true)
+                    row("Docker socket", status.dockerSocket.map { $0.replacingOccurrences(of: "unix://", with: "") }, monospaced: true)
                 }
                 Section("Resources") {
                     row("CPUs", status.cpu.map(String.init))
@@ -42,7 +47,9 @@ struct ProfileSettingsView: View {
     private func row(_ title: String, _ value: String?, monospaced: Bool = false) -> some View {
         LabeledContent(title) {
             Text(value ?? "—")
-                .font(monospaced ? .system(.body, design: .monospaced) : .body)
+                .font(monospaced ? .callout.monospaced() : .body)
+                .foregroundStyle(.secondary)
+                .help(value ?? "")
                 .textSelection(.enabled)
                 .lineLimit(1)
                 .truncationMode(.middle)

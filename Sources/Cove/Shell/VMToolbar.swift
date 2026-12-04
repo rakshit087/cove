@@ -67,7 +67,7 @@ struct VMPowerControl: View {
             } primaryAction: {
                 model.start()
             }
-            .labelStyle(.iconOnly)
+            .labelStyle(.titleAndIcon)
             .help("Start the Colima VM")
         case .running, .stopping, .stuck:
             Menu {
@@ -81,7 +81,7 @@ struct VMPowerControl: View {
             } primaryAction: {
                 model.stop(force: model.vmState == .stuck)
             }
-            .labelStyle(.iconOnly)
+            .labelStyle(.titleAndIcon)
             .help(model.vmState == .stuck ? "Force stop the stuck VM" : "Stop the Colima VM")
         }
     }

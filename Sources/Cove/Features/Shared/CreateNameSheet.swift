@@ -6,6 +6,8 @@ struct CreateNameSheet: View {
     let title: String
     let fieldLabel: String
     let placeholder: String
+    var subtitle: String?
+    var systemImage: String?
     var footnote: String?
     /// Returns a message when `name` is invalid, nil when fine.
     let validate: (String) -> String?
@@ -21,21 +23,28 @@ struct CreateNameSheet: View {
     private var validation: String? { validate(trimmed) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(title).font(.headline)
-            Form {
+        VStack(alignment: .leading, spacing: 16) {
+            SheetHeader(title: title, subtitle: subtitle, systemImage: systemImage)
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text(fieldLabel).font(.callout.weight(.medium))
                 TextField(fieldLabel, text: $name, prompt: Text(placeholder))
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+                    .controlSize(.large)
                     .disabled(isWorking)
                     .onSubmit(submit)
                     .onChange(of: name) { _, _ in touched = true; errorMessage = nil }
-                if touched, !trimmed.isEmpty, let validation {
-                    Text(validation).font(.callout).foregroundStyle(.red)
-                } else if let footnote {
-                    Text(footnote).font(.callout).foregroundStyle(.secondary)
+                Group {
+                    if touched, !trimmed.isEmpty, let validation {
+                        Label(validation, systemImage: "exclamationmark.circle.fill").foregroundStyle(.red)
+                    } else if let footnote {
+                        Text(footnote).foregroundStyle(.secondary)
+                    }
                 }
+                .font(.caption)
+                .fixedSize(horizontal: false, vertical: true)
             }
-            .formStyle(.grouped)
-            .scrollDisabled(true)
 
             if let errorMessage {
                 Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
@@ -50,6 +59,7 @@ struct CreateNameSheet: View {
                     .keyboardShortcut(.defaultAction)
                     .disabled(trimmed.isEmpty || validation != nil || isWorking)
             }
+            .controlSize(.large)
         }
         .padding(20)
         .frame(width: 420)

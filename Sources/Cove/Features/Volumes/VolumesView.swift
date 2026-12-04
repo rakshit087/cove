@@ -43,18 +43,21 @@ struct VolumesView: View {
         }
         .navigationTitle("Volumes")
         .listHeader(text: $searchText, prompt: "Filter volumes") {
-            Button { requestDelete(selection) } label: { Label("Delete", systemImage: "trash") }
-                .disabled(selection.isEmpty)
-                .help("Delete the selected volumes")
             Button { showCreate = true } label: { Label("New Volume…", systemImage: "plus") }
-                .help("Create a volume")
+                .keyboardShortcut("n", modifiers: .command)
+                .help("Create a volume (⌘N)")
             Button { Task { await store.load() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
                 .keyboardShortcut("r", modifiers: .command)
                 .help("Refresh volumes (⌘R)")
+            Button { requestDelete(selection) } label: { Label("Delete", systemImage: "trash") }
+                .disabled(selection.isEmpty)
+                .help("Delete the selected volumes (⌘⌫)")
         }
         .sheet(isPresented: $showCreate) {
             CreateNameSheet(
                 title: "New Volume", fieldLabel: "Name", placeholder: "my-volume",
+                subtitle: "Volumes keep container data after the container is removed.",
+                systemImage: "externaldrive.badge.plus",
                 footnote: "Letters, numbers, underscore, dot and dash. Must start with a letter or number.",
                 validate: { name in
                     VolumesStore.isValidName(name) ? nil : "Use letters, numbers, “_”, “.” or “-”, starting with a letter or number."
