@@ -165,3 +165,60 @@ struct HeaderToggle: View {
         }
     }
 }
+
+/// Vertical divider between two panes that resizes the leading one when dragged.
+/// Double-click resets it; VoiceOver can adjust it in 20 pt steps.
+struct SplitDivider: View {
+    @Binding var width: Double
+    let range: ClosedRange<Double>
+    let defaultWidth: Double
+
+    @State private var dragStart: Double?
+    @State private var cursorPushed = false
+
+    var body: some View {
+        Rectangle()
+            .fill(.separator)
+            .frame(width: 1)
+            .frame(maxHeight: .infinity)
+            .overlay {
+                // Wider invisible grab area centred on the line.
+                Color.clear
+                    .frame(width: 9)
+                    .contentShape(Rectangle())
+                    .onHover { setCursor($0) }
+                    .gesture(
+                        DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                            .onChanged { value in
+                                let start = dragStart ?? width
+                                dragStart = start
+                                width = clamp(start + value.translation.width)
+                            }
+                            .onEnded { _ in
+                                dragStart = nil
+                                width = clamp(width)
+                            }
+                    )
+                    .onTapGesture(count: 2) { width = clamp(defaultWidth) }
+            }
+            .onDisappear { setCursor(false) }
+            .accessibilityElement()
+            .accessibilityLabel("List width")
+            .accessibilityValue("\(Int(width)) points")
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: width = clamp(width + 20)
+                case .decrement: width = clamp(width - 20)
+                @unknown default: break
+                }
+            }
+            .help("Drag to resize. Double-click to reset.")
+    }
+
+    private func clamp(_ w: Double) -> Double { min(max(w, range.lowerBound), range.upperBound) }
+
+    private func setCursor(_ on: Bool) {
+        if on, !cursorPushed { NSCursor.resizeLeftRight.push(); cursorPushed = true }
+        if !on, cursorPushed { NSCursor.pop(); cursorPushed = false }
+    }
+}
