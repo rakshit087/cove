@@ -1,20 +1,16 @@
 import SwiftUI
 import CoveKit
 
-/// Menu bar icon; the symbol follows the VM state.
+/// Menu bar icon: a monitor holding Colima's crates; the crates follow the VM state.
 struct MenuBarLabel: View {
     let state: VMState
 
     var body: some View {
-        Image(systemName: symbol)
-    }
-
-    private var symbol: String {
         switch state {
-        case .running: "shippingbox.fill"
-        case .starting, .stopping: "shippingbox.and.arrow.backward"
-        case .stuck: "exclamationmark.triangle"
-        case .stopped, .unknown, .notInstalled: "shippingbox"
+        case .stuck: Image(systemName: "exclamationmark.triangle")
+        case .running: Image(nsImage: AppIconArt.menuBarGlyph(for: .running))
+        case .starting, .stopping: Image(nsImage: AppIconArt.menuBarGlyph(for: .busy))
+        case .stopped, .unknown, .notInstalled: Image(nsImage: AppIconArt.menuBarGlyph(for: .idle))
         }
     }
 }

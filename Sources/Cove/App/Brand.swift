@@ -1,0 +1,169 @@
+import AppKit
+import SwiftUI
+
+/// Colima brand colors and Cove's icon art.
+///
+/// Colima's logo is black line art with lime-green container crates (#B6D446).
+/// Cove uses that lime as its accent, darkened where white text sits on it.
+enum Brand {
+    /// Colima logo lime. Art and status dots on dark backgrounds.
+    static let lime = NSColor(srgbRed: 0xB6 / 255, green: 0xD4 / 255, blue: 0x46 / 255, alpha: 1)
+    /// Lime crate detail lines.
+    static let limeShade = NSColor(srgbRed: 0x6E / 255, green: 0x8A / 255, blue: 0x1C / 255, alpha: 1)
+    /// Logo black.
+    static let ink = NSColor(srgbRed: 0x12 / 255, green: 0x13 / 255, blue: 0x10 / 255, alpha: 1)
+
+    /// App accent. Dark enough for white text on prominent buttons (4.8:1 light, 3.8:1 dark).
+    static let accent = Color(nsColor: dynamic(light: 0x5C7D12, dark: 0x6A8F16))
+    /// "Running" status dot: brand lime, darkened in light mode so it shows on white.
+    static let running = Color(nsColor: dynamic(light: 0x7E9F24, dark: 0xB6D446))
+
+    private static func dynamic(light: Int, dark: Int) -> NSColor {
+        NSColor(name: nil) { appearance in
+            let hex = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
+            return NSColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
+                           blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+        }
+    }
+}
+
+// MARK: - App icon
+
+/// Draws the app icon: a desktop monitor showing Colima's stacked lime crates,
+/// with a llama peeking over the top. The monitor says "desktop app"; the crates
+/// and llama say "Colima".
+enum AppIconArt {
+    /// Icon at `size` points (square). Used for the Dock when run unbundled and by
+    /// `scripts/make-icon.sh` to build `AppIcon.icns`.
+    static func image(size: CGFloat = 1024) -> NSImage {
+        NSImage(size: NSSize(width: size, height: size), flipped: false) { rect in
+            guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
+            ctx.scaleBy(x: rect.width / 1024, y: rect.height / 1024)
+            draw()
+            return true
+        }
+    }
+
+    /// Draws on a 1024×1024 canvas, origin bottom-left.
+    private static func draw() {
+        // Background tile (macOS icon grid: 824 pt body, 100 pt margin).
+        let tile = NSBezierPath(roundedRect: NSRect(x: 100, y: 100, width: 824, height: 824), xRadius: 185, yRadius: 185)
+        NSGraphicsContext.saveGraphicsState()
+        let shadow = NSShadow()
+        shadow.shadowColor = NSColor.black.withAlphaComponent(0.28)
+        shadow.shadowOffset = NSSize(width: 0, height: -10)
+        shadow.shadowBlurRadius = 24
+        shadow.set()
+        NSColor.white.setFill()
+        tile.fill()
+        NSGraphicsContext.restoreGraphicsState()
+        NSGradient(starting: NSColor(white: 1, alpha: 1), ending: NSColor(srgbRed: 0.93, green: 0.94, blue: 0.90, alpha: 1))?
+            .draw(in: tile, angle: -90)
+
+        NSGraphicsContext.saveGraphicsState()
+        tile.addClip()
+        drawLlama()
+        drawMonitor()
+        NSGraphicsContext.restoreGraphicsState()
+    }
+
+    /// Llama head and neck rising behind the monitor's top-left corner, facing right.
+    private static func drawLlama() {
+        Brand.ink.setFill()
+        // Neck (bottom hidden by the monitor), long enough to read as a llama.
+        NSBezierPath(roundedRect: NSRect(x: 286, y: 620, width: 74, height: 230), xRadius: 37, yRadius: 37).fill()
+        // Head: long, with a rounded muzzle.
+        NSBezierPath(roundedRect: NSRect(x: 286, y: 792, width: 112, height: 70), xRadius: 35, yRadius: 35).fill()
+        NSBezierPath(roundedRect: NSRect(x: 360, y: 786, width: 96, height: 56), xRadius: 28, yRadius: 28).fill()
+        // Ears: banana-shaped, leaning back.
+        for x in [CGFloat(294), CGFloat(330)] {
+            let ear = NSBezierPath()
+            ear.move(to: NSPoint(x: x, y: 846))
+            ear.curve(to: NSPoint(x: x - 4, y: 912), controlPoint1: NSPoint(x: x - 12, y: 870),
+                      controlPoint2: NSPoint(x: x - 14, y: 900))
+            ear.curve(to: NSPoint(x: x + 26, y: 846), controlPoint1: NSPoint(x: x + 14, y: 908),
+                      controlPoint2: NSPoint(x: x + 28, y: 876))
+            ear.close()
+            ear.fill()
+        }
+        // Eye.
+        NSColor.white.setFill()
+        NSBezierPath(ovalIn: NSRect(x: 360, y: 820, width: 20, height: 20)).fill()
+    }
+
+    private static func drawMonitor() {
+        // Stand: neck and foot.
+        Brand.ink.setFill()
+        let neck = NSBezierPath()
+        neck.move(to: NSPoint(x: 470, y: 300))
+        neck.line(to: NSPoint(x: 554, y: 300))
+        neck.line(to: NSPoint(x: 576, y: 220))
+        neck.line(to: NSPoint(x: 448, y: 220))
+        neck.close()
+        neck.fill()
+        NSBezierPath(roundedRect: NSRect(x: 352, y: 194, width: 320, height: 38), xRadius: 19, yRadius: 19).fill()
+
+        // Bezel and screen.
+        NSBezierPath(roundedRect: NSRect(x: 186, y: 292, width: 652, height: 452), xRadius: 46, yRadius: 46).fill()
+        let screenRect = NSRect(x: 214, y: 330, width: 596, height: 386)
+        let screen = NSBezierPath(roundedRect: screenRect, xRadius: 22, yRadius: 22)
+        NSGradient(starting: NSColor(srgbRed: 0.17, green: 0.19, blue: 0.14, alpha: 1),
+                   ending: NSColor(srgbRed: 0.10, green: 0.11, blue: 0.08, alpha: 1))?.draw(in: screen, angle: -90)
+
+        // Colima's crates: two on the bottom, one on top.
+        let s: CGFloat = 124, gap: CGFloat = 16
+        let left = screenRect.midX - s - gap / 2
+        let bottom: CGFloat = 374
+        crate(at: NSPoint(x: left, y: bottom), size: s)
+        crate(at: NSPoint(x: left + s + gap, y: bottom), size: s)
+        crate(at: NSPoint(x: screenRect.midX - s / 2, y: bottom + s + gap), size: s)
+    }
+
+    private static func crate(at origin: NSPoint, size s: CGFloat) {
+        let r = NSRect(origin: origin, size: NSSize(width: s, height: s))
+        Brand.lime.setFill()
+        NSBezierPath(roundedRect: r, xRadius: 14, yRadius: 14).fill()
+        Brand.limeShade.setStroke()
+        let inner = NSBezierPath(roundedRect: r.insetBy(dx: 24, dy: 24), xRadius: 6, yRadius: 6)
+        inner.lineWidth = 9
+        inner.stroke()
+    }
+}
+
+// MARK: - Menu bar glyph
+
+extension AppIconArt {
+    /// Template menu bar glyph: a monitor holding three crates. Running fills all
+    /// crates, starting/stopping fills the bottom row, other states show outlines.
+    static func menuBarGlyph(for state: VMGlyphState) -> NSImage {
+        let image = NSImage(size: NSSize(width: 18, height: 16), flipped: false) { _ in
+            NSColor.black.set()
+            let bezel = NSBezierPath(roundedRect: NSRect(x: 1, y: 4.25, width: 16, height: 11), xRadius: 2, yRadius: 2)
+            bezel.lineWidth = 1.5
+            bezel.stroke()
+            // Stand.
+            NSBezierPath(rect: NSRect(x: 8.25, y: 1.75, width: 1.5, height: 2.5)).fill()
+            NSBezierPath(roundedRect: NSRect(x: 5.5, y: 0.5, width: 7, height: 1.5), xRadius: 0.75, yRadius: 0.75).fill()
+
+            // Crates (3.2 pt squares) centered on the screen.
+            let s: CGFloat = 3.2
+            let boxes = [NSRect(x: 5.3, y: 6, width: s, height: s), NSRect(x: 9.5, y: 6, width: s, height: s),
+                         NSRect(x: 7.4, y: 10, width: s, height: s)]
+            for (i, box) in boxes.enumerated() {
+                let filled = state == .running || (state == .busy && i < 2)
+                if filled {
+                    NSBezierPath(rect: box).fill()
+                } else {
+                    let p = NSBezierPath(rect: box.insetBy(dx: 0.5, dy: 0.5))
+                    p.lineWidth = 1
+                    p.stroke()
+                }
+            }
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }
+
+    enum VMGlyphState { case running, busy, idle }
+}

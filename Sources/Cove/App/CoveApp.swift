@@ -11,6 +11,7 @@ struct CoveApp: App {
         WindowGroup("Cove", id: "main") {
             ContentView()
                 .environment(model)
+                .tint(Brand.accent)
                 .frame(minWidth: 960, minHeight: 540)
         }
         .windowToolbarStyle(.unified)
@@ -42,6 +43,7 @@ struct CoveApp: App {
         MenuBarExtra(isInserted: $showMenuBarIcon) {
             MenuBarView()
                 .environment(model)
+                .tint(Brand.accent)
         } label: {
             MenuBarLabel(state: model.vmState)
         }
@@ -50,6 +52,7 @@ struct CoveApp: App {
         Settings {
             SettingsView()
                 .environment(model)
+                .tint(Brand.accent)
         }
     }
 }
@@ -58,6 +61,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Running from `swift run` has no bundle; make sure we still get a Dock icon and focus.
         NSApp.setActivationPolicy(.regular)
+        // A bundled app gets its icon from AppIcon.icns; unbundled, draw it.
+        if Bundle.main.bundleURL.pathExtension != "app" {
+            NSApp.applicationIconImage = AppIconArt.image(size: 512)
+        }
         NSApp.activate(ignoringOtherApps: true)
     }
 }

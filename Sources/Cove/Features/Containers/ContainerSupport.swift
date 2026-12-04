@@ -24,7 +24,7 @@ struct StatusDot: View {
 
     private var color: Color {
         switch state {
-        case "running": .green
+        case "running": Brand.running
         case "paused", "restarting": .orange
         default: .secondary
         }

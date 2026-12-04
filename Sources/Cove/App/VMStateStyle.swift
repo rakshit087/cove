@@ -15,10 +15,10 @@ extension VMState {
         }
     }
 
-    /// Status dot color (system semantic colors only).
+    /// Status dot color. Running uses the Colima brand lime; the rest are system colors.
     var tint: Color {
         switch self {
-        case .running: .green
+        case .running: Brand.running
         case .starting, .stopping: .orange
         case .stuck: .red
         case .unknown, .stopped, .notInstalled: .gray
