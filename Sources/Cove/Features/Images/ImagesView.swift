@@ -37,8 +37,13 @@ struct ImagesView: View {
         let rows = rows
         Group {
             if store.hasLoaded && store.images.isEmpty {
-                ContentUnavailableView("No Images", systemImage: "square.stack.3d.up",
-                                       description: Text("Images you pull or build will appear here."))
+                ContentUnavailableView {
+                    Label("No Images", systemImage: "square.stack.3d.up")
+                } description: {
+                    Text("Images you pull or build will appear here.")
+                } actions: {
+                    Button("Pull Image…") { showPull = true }
+                }
             } else if store.hasLoaded && rows.isEmpty {
                 ContentUnavailableView.search(text: searchText)
             } else {

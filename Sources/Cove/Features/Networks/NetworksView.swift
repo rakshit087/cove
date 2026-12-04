@@ -28,8 +28,13 @@ struct NetworksView: View {
         let rows = rows
         Group {
             if store.hasLoaded && store.networks.isEmpty {
-                ContentUnavailableView("No Networks", systemImage: "network",
-                                       description: Text("Networks connect containers to each other."))
+                ContentUnavailableView {
+                    Label("No Networks", systemImage: "network")
+                } description: {
+                    Text("Networks connect containers to each other.")
+                } actions: {
+                    Button("New Network…") { showCreate = true }
+                }
             } else if store.hasLoaded && rows.isEmpty {
                 ContentUnavailableView.search(text: searchText)
             } else {

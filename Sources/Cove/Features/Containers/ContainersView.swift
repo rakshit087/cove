@@ -12,6 +12,7 @@ struct ContainersView: View {
 
 private struct ContainersScreen: View {
     @State private var store: ContainersStore
+    @AppStorage("showContainerInspector") private var showInspector = true
     private let docker: any DockerAPI
 
     init(docker: any DockerAPI) {
@@ -29,7 +30,7 @@ private struct ContainersScreen: View {
             }
             .listHeader(text: $store.query, prompt: "Search containers") { controls }
             .navigationTitle("Containers")
-            .inspector(isPresented: .constant(true)) {
+            .inspector(isPresented: $showInspector) {
                 ContainerDetailView(container: store.container(id: store.selection), docker: docker, store: store)
                     .inspectorColumnWidth(min: 300, ideal: 400, max: 700)
             }
@@ -155,6 +156,10 @@ private struct ContainersScreen: View {
             .keyboardShortcut(.delete, modifiers: .command)
             .disabled(selected.isEmpty)
             .help("Delete selected container (⌘⌫)")
+
+            HeaderToggle(isOn: $showInspector, title: "Inspector", systemImage: "sidebar.right")
+                .keyboardShortcut("i", modifiers: [.command, .option])
+                .help(showInspector ? "Hide the inspector (⌥⌘I)" : "Show the inspector (⌥⌘I)")
         }
     }
 }

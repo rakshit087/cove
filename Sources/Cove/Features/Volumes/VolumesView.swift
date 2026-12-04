@@ -28,8 +28,13 @@ struct VolumesView: View {
         let rows = rows
         Group {
             if store.hasLoaded && store.volumes.isEmpty {
-                ContentUnavailableView("No Volumes", systemImage: "externaldrive",
-                                       description: Text("Volumes hold container data that outlives the container."))
+                ContentUnavailableView {
+                    Label("No Volumes", systemImage: "externaldrive")
+                } description: {
+                    Text("Volumes hold container data that outlives the container.")
+                } actions: {
+                    Button("New Volume…") { showCreate = true }
+                }
             } else if store.hasLoaded && rows.isEmpty {
                 ContentUnavailableView.search(text: searchText)
             } else {
