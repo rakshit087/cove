@@ -74,10 +74,10 @@ private struct StartingView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        VStack(spacing: 14) {
-            ProgressView()
+        VStack(spacing: 12) {
+            ProgressView().controlSize(.large)
             Text("Starting \u{201C}\(model.selectedProfile)\u{201D}…")
-                .font(.headline)
+                .font(.title2.weight(.semibold))
             Text("The first start downloads a VM image and can take a few minutes.")
                 .font(.callout)
                 .foregroundStyle(.secondary)

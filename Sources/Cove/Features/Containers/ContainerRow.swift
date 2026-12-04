@@ -50,32 +50,39 @@ struct ContainerRow: View {
     }
 }
 
+/// Header of a collapsible container group: a compose project, or the standalone containers.
 struct ContainerGroupHeader: View {
-    let group: ContainerGroup
+    let title: String
+    var systemImage = "square.stack.3d.down.right"
+    let containers: [ContainerSummary]
     let store: ContainersStore
+
+    private var runningCount: Int { containers.filter(\.isRunning).count }
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: "square.stack.3d.down.right").foregroundStyle(.secondary)
-            Text(group.project).fontWeight(.medium)
-            Text("\(group.runningCount) of \(group.containers.count) running")
+            Image(systemName: systemImage).foregroundStyle(.secondary).frame(width: 16)
+            Text(title).fontWeight(.semibold)
+            Text("\(runningCount) of \(containers.count) running")
                 .font(.callout).foregroundStyle(.secondary)
             Spacer()
             Menu {
-                Button("Start All", systemImage: "play.fill") { store.startAll(group.containers) }
-                    .disabled(group.runningCount == group.containers.count)
-                Button("Stop All", systemImage: "stop.fill") { store.stopAll(group.containers) }
-                    .disabled(group.runningCount == 0)
-                Button("Restart All", systemImage: "arrow.clockwise") { store.restartAll(group.containers) }
+                Button("Start All", systemImage: "play.fill") { store.startAll(containers) }
+                    .disabled(runningCount == containers.count)
+                Button("Stop All", systemImage: "stop.fill") { store.stopAll(containers) }
+                    .disabled(runningCount == 0)
+                Button("Restart All", systemImage: "arrow.clockwise") { store.restartAll(containers) }
+                    .disabled(runningCount == 0)
                 Divider()
-                Button("Delete All…", systemImage: "trash", role: .destructive) { store.confirmDelete(group.containers) }
+                Button("Delete All…", systemImage: "trash", role: .destructive) { store.confirmDelete(containers) }
             } label: {
                 Image(systemName: "ellipsis.circle")
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
-            .help("Actions for \(group.project)")
+            .frame(width: 50, alignment: .trailing)
+            .help("Actions for \(title)")
         }
     }
 }

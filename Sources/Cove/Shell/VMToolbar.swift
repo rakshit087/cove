@@ -53,10 +53,12 @@ struct VMPowerControl: View {
         switch model.vmState {
         case .notInstalled, .unknown:
             Button { } label: { Label("Start", systemImage: "play.fill") }
+                .labelStyle(.titleAndIcon)
                 .disabled(true)
                 .help("Colima is not available")
         case .starting:
-            Button { } label: { Label("Starting", systemImage: "play.fill") }
+            Button { } label: { Label("Starting…", systemImage: "hourglass") }
+                .labelStyle(.titleAndIcon)
                 .disabled(true)
                 .help("Colima is starting")
         case .stopped:

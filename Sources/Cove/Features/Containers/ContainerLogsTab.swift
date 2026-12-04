@@ -77,18 +77,32 @@ struct ContainerLogsTab: View {
     }
 
     private var controls: some View {
-        HStack(spacing: 8) {
-            TextField("Filter", text: $filter, prompt: Text("Filter lines"))
-                .textFieldStyle(.roundedBorder)
-                .controlSize(.small)
-            Toggle(isOn: $wrap) { Image(systemName: "text.append") }
-                .toggleStyle(.button).controlSize(.small)
-                .help("Wrap lines")
-            Button { model.clear() } label: { Image(systemName: "xmark.bin") }
-                .controlSize(.small)
-                .help("Clear logs")
+        HStack(spacing: 6) {
+            HStack(spacing: 5) {
+                Image(systemName: "line.3.horizontal.decrease").foregroundStyle(.secondary)
+                TextField("Filter", text: $filter, prompt: Text("Filter lines"))
+                    .textFieldStyle(.plain)
+                    .onExitCommand { filter = "" }
+                if !filter.isEmpty {
+                    Button { filter = "" } label: { Image(systemName: "xmark.circle.fill") }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.secondary)
+                        .help("Clear filter")
+                }
+            }
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .background(.quaternary.opacity(0.7), in: Capsule())
+            HStack(spacing: 4) {
+                HeaderToggle(isOn: $wrap, title: "Wrap Lines", systemImage: "text.append")
+                    .help(wrap ? "Turn off line wrapping" : "Wrap long lines")
+                Button { model.clear() } label: { Label("Clear Logs", systemImage: "xmark.bin") }
+                    .disabled(model.entries.isEmpty)
+                    .help("Clear the lines shown so far")
+            }
+            .modifier(PanelControlStyle(size: .small))
         }
-        .padding(.horizontal, 10).padding(.vertical, 6)
+        .padding(.horizontal, 10).padding(.vertical, 8)
     }
 
     @ViewBuilder
@@ -115,7 +129,8 @@ struct ContainerLogsTab: View {
                     ForEach(lines) { line in
                         Text(line.text.isEmpty ? " " : line.text)
                             .font(.system(.caption, design: .monospaced))
-                            .foregroundStyle(line.stream == .stderr ? Color.red : Color.primary)
+                            .foregroundStyle(line.stream == .stderr ? Color.orange : Color.primary)
+                            .padding(.vertical, 1)
                             .lineLimit(wrap ? nil : 1)
                             .fixedSize(horizontal: !wrap, vertical: true)
                             .textSelection(.enabled)
@@ -125,7 +140,8 @@ struct ContainerLogsTab: View {
                         .onAppear { atBottom = true }
                         .onDisappear { atBottom = false }
                 }
-                .padding(8)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
             }
             .background(Color(nsColor: .textBackgroundColor))
             .onChange(of: lines.last?.id) {

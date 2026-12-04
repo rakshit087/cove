@@ -61,19 +61,28 @@ private struct ContainersScreen: View {
                 DisclosureGroup(isExpanded: expanded(group.project)) {
                     ForEach(group.containers) { row($0) }
                 } label: {
-                    ContainerGroupHeader(group: group, store: store)
+                    ContainerGroupHeader(title: group.project, containers: group.containers, store: store)
                 }
             }
             if !layout.standalone.isEmpty {
                 if layout.groups.isEmpty {
                     ForEach(layout.standalone) { row($0) }
                 } else {
-                    Section("Standalone") { ForEach(layout.standalone) { row($0) } }
+                    // Same shape as a compose group, so rows line up under one indent.
+                    DisclosureGroup(isExpanded: expanded(Self.standaloneKey)) {
+                        ForEach(layout.standalone) { row($0) }
+                    } label: {
+                        ContainerGroupHeader(title: "Standalone", systemImage: "shippingbox",
+                                             containers: layout.standalone, store: store)
+                    }
                 }
             }
         }
         .listStyle(.inset)
     }
+
+    /// Collapse key for the standalone group; NUL keeps it apart from any compose project name.
+    private static let standaloneKey = "\u{0}standalone"
 
     private func row(_ c: ContainerSummary) -> some View {
         ContainerRow(container: c, isBusy: store.busy.contains(c.id), isSelected: store.selection == c.id,
