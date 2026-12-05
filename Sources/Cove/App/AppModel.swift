@@ -99,6 +99,13 @@ final class AppModel {
         }
         // Dev aid: open on a given screen, e.g. COVE_SCREEN=kubernetes.
         if let screen = env["COVE_SCREEN"], let item = SidebarItem(rawValue: screen) { model.selection = item }
+        // Dev aid: open a profile sheet on launch, COVE_SHEET=new or COVE_SHEET=edit.
+        switch env["COVE_SHEET"] {
+        case "new": model.showNewProfile = true
+        case "edit": model.showEditProfile = true
+        default: break
+        }
+        DevSnapshot.scheduleIfRequested()
         model.startPolling()
         return model
     }
