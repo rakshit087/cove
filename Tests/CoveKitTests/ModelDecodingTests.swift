@@ -24,4 +24,12 @@ import Foundation
         #expect(Fmt.vmSize(2 << 30) == "2 GB")
         #expect(Fmt.vmSize(20 << 30) == "20 GB")
     }
+
+    @Test func countPluralizesAndShowsFilter() {
+        #expect(Fmt.count(0, "image") == "No images")
+        #expect(Fmt.count(1, "image") == "1 image")
+        #expect(Fmt.count(4, of: 4, "volume") == "4 volumes")
+        #expect(Fmt.count(2, of: 4, "network") == "2 of 4 networks")
+        #expect(Fmt.count(0, of: 1, "image") == "0 of 1 image")
+    }
 }
