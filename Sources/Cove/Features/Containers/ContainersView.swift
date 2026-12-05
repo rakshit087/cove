@@ -40,6 +40,16 @@ private struct ContainersScreen: View {
             .navigationTitle("Containers")
             .navigationSubtitle(subtitle)
             .task { await store.run() }
+            .task {
+                // Dev aid for screenshots: COVE_SELECT=<container name> (or group:<project>)
+                // preselects it; COVE_TAB=logs opens the Logs tab.
+                let env = ProcessInfo.processInfo.environment
+                guard let name = env["COVE_SELECT"], !name.isEmpty else { return }
+                if env["COVE_TAB"] == "logs" { tab = .logs }
+                while !store.hasLoaded && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(200)) }
+                store.selection = ContainersStore.isGroupSelection(name)
+                    ? name : store.containers.first { $0.displayName == name }?.id
+            }
             .background {
                 // ⌘⌫ asks before deleting the selection; ⌘⌥⌫ deletes it without asking.
                 Group {
