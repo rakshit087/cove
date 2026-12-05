@@ -47,4 +47,36 @@ import Foundation
         let fake = try FakeColima(listOutput: "")
         #expect(try await ColimaCLI(binaryPath: fake.path).listProfiles().isEmpty)
     }
+
+    @Test func parsesColimaYAML() {
+        let yaml = """
+        # Number of CPUs to be allocated to the virtual machine.
+        cpu: 4
+        disk: 60
+        memory: 6.5
+        arch: aarch64
+        runtime: containerd
+        hostname: colima
+        kubernetes:
+          enabled: true # turned on
+          version: v1.35.0+k3s1
+          k3sArgs:
+            - --disable=traefik
+        network:
+          address: true
+          dns: null
+        vmType: "vz"
+        rosetta: false
+        mountType: virtiofs
+        mounts: []
+        """
+        let c = ColimaParsing.parseConfig(yaml)
+        #expect(c == ColimaConfig(cpus: 4, memoryGiB: 6.5, diskGiB: 60, arch: "aarch64", runtime: "containerd",
+                                  vmType: "vz", mountType: "virtiofs", kubernetes: true, rosetta: false,
+                                  networkAddress: true))
+    }
+
+    @Test func parsesEmptyYAML() {
+        #expect(ColimaParsing.parseConfig("") == ColimaConfig())
+    }
 }

@@ -108,6 +108,12 @@ public final class ColimaCLI: ColimaControlling, @unchecked Sendable {
         guard r.exitCode == 0 else { throw ColimaError.notRunning(profile: profile) }
         return try ColimaParsing.parseStatus(Data(r.stdout.utf8))
     }
+    public func config(profile: String) async throws -> ColimaConfig? {
+        let url = URL(fileURLWithPath: "\(colimaHome)/\(profile)/colima.yaml")
+        guard let text = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+        return ColimaParsing.parseConfig(text)
+    }
+
     /// argv (without the binary) for `colima start`.
     static func startArguments(profile: String, options o: ColimaStartOptions) -> [String] {
         var a = ["start", profile]
@@ -115,10 +121,12 @@ public final class ColimaCLI: ColimaControlling, @unchecked Sendable {
         if let v = o.memoryGiB { a += ["--memory", String(v)] }
         if let v = o.diskGiB { a += ["--disk", String(v)] }
         if let v = o.runtime { a += ["--runtime", v] }
+        if let v = o.arch { a += ["--arch", v] }
         if let v = o.vmType { a += ["--vm-type", v] }
         if let v = o.mountType { a += ["--mount-type", v] }
         if let v = o.kubernetes { a.append(v ? "--kubernetes" : "--kubernetes=false") }
         if let v = o.rosetta { a.append(v ? "--vz-rosetta" : "--vz-rosetta=false") }
+        if let v = o.networkAddress { a.append(v ? "--network-address" : "--network-address=false") }
         return a
     }
 

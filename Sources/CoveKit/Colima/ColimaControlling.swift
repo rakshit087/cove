@@ -27,6 +27,8 @@ public protocol ColimaControlling: AnyObject, Sendable {
     func listProfiles() async throws -> [ColimaProfile]
     /// `colima status <profile> --json`. Throws `.notRunning` when the command exits non-zero.
     func status(profile: String) async throws -> ColimaStatus
+    /// The profile's saved settings from `colima.yaml`; nil when the profile has no config yet.
+    func config(profile: String) async throws -> ColimaConfig?
     /// `colima start <profile> [flags]`. Yields log lines from stderr/stdout as they arrive.
     /// Finishes normally on exit code 0, throws `.commandFailed` otherwise.
     func start(profile: String, options: ColimaStartOptions) -> AsyncThrowingStream<String, Error>

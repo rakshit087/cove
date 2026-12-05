@@ -63,6 +63,21 @@ import Foundation
         #expect(ColimaCLI.startArguments(profile: "dev", options: o) ==
             ["start", "dev", "--cpus", "4", "--memory", "8", "--disk", "100", "--runtime", "docker",
              "--vm-type", "vz", "--mount-type", "virtiofs", "--kubernetes", "--vz-rosetta"])
+        let more = ColimaStartOptions(arch: "x86_64", kubernetes: false, networkAddress: true)
+        #expect(ColimaCLI.startArguments(profile: "x", options: more) ==
+            ["start", "x", "--arch", "x86_64", "--kubernetes=false", "--network-address"])
+    }
+
+    @Test func configReadsProfileYAML() async throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: home.appendingPathComponent("dev"), withIntermediateDirectories: true)
+        try "cpu: 6\nmemory: 12\nkubernetes:\n  enabled: true\n".write(
+            to: home.appendingPathComponent("dev/colima.yaml"), atomically: true, encoding: .utf8)
+        let cli = ColimaCLI(colimaHome: home.path)
+        let c = try await cli.config(profile: "dev")
+        #expect(c?.cpus == 6)
+        #expect(c?.kubernetes == true)
+        #expect(try await cli.config(profile: "missing") == nil)
     }
 
     @Test func startStreamsLinesInOrderAndSucceeds() async throws {

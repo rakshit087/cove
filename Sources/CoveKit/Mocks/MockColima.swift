@@ -8,10 +8,55 @@ public final class MockColima: ColimaControlling, @unchecked Sendable {
     public var installed: Bool
     /// Profiles whose k3s cluster is running.
     public private(set) var kubernetesProfiles: Set<String>
+    /// Saved settings per profile, as `colima.yaml` would hold them. `start` updates them like
+    /// Colima does: runtime, arch, VM type and mount type stick to their first value.
+    public private(set) var configs: [String: ColimaConfig] = [:]
 
     public init(profiles: [ColimaProfile] = MockColima.sampleProfiles, installed: Bool = true,
                 kubernetesProfiles: Set<String> = []) {
         self.profiles = profiles; self.installed = installed; self.kubernetesProfiles = kubernetesProfiles
+        for p in profiles {
+            configs[p.name] = ColimaConfig(cpus: p.cpus, memoryGiB: p.memory.map { Double($0 >> 30) },
+                                           diskGiB: p.disk.map { Int($0 >> 30) }, arch: p.arch, runtime: p.runtime,
+                                           vmType: "vz", mountType: "virtiofs",
+                                           kubernetes: kubernetesProfiles.contains(p.name), rosetta: false,
+                                           networkAddress: p.address != nil)
+        }
+    }
+
+    public func config(profile: String) async throws -> ColimaConfig? {
+        lock.withLock { configs[profile] }
+    }
+
+    /// Applies start options to the saved config and the listed profile, as `colima start` would.
+    private func apply(_ o: ColimaStartOptions, to name: String) {
+        lock.lock(); defer { lock.unlock() }
+        let isNew = configs[name] == nil
+        var c = configs[name] ?? ColimaConfig(cpus: 2, memoryGiB: 2, diskGiB: 100, arch: "aarch64", runtime: "docker",
+                                              vmType: "vz", mountType: "virtiofs", kubernetes: false, rosetta: false,
+                                              networkAddress: false)
+        if let v = o.cpus { c.cpus = v }
+        if let v = o.memoryGiB { c.memoryGiB = Double(v) }
+        if let v = o.diskGiB, v >= (c.diskGiB ?? 0) { c.diskGiB = v }
+        if isNew {
+            if let v = o.arch { c.arch = v }
+            if let v = o.runtime { c.runtime = v }
+            if let v = o.vmType { c.vmType = v }
+            if let v = o.mountType { c.mountType = v }
+        }
+        if let v = o.kubernetes { c.kubernetes = v; if v { kubernetesProfiles.insert(name) } else { kubernetesProfiles.remove(name) } }
+        if let v = o.rosetta { c.rosetta = v }
+        if let v = o.networkAddress, v { c.networkAddress = true }
+        configs[name] = c
+        let entry = ColimaProfile(name: name, status: "Stopped", arch: c.arch, cpus: c.cpus,
+                                  memory: c.memoryGiB.map { Int64($0) << 30 }, disk: c.diskGiB.map { Int64($0) << 30 },
+                                  address: c.networkAddress == true ? "192.168.106.3" : nil, runtime: c.runtime)
+        if let i = profiles.firstIndex(where: { $0.name == name }) {
+            var p = entry; p.status = profiles[i].status; p.address = profiles[i].address ?? entry.address
+            profiles[i] = p
+        } else {
+            profiles.append(entry)
+        }
     }
 
     private func record(_ c: String) { lock.lock(); calls.append(c); lock.unlock() }
@@ -39,6 +84,7 @@ public final class MockColima: ColimaControlling, @unchecked Sendable {
 
     public func start(profile: String, options: ColimaStartOptions) -> AsyncThrowingStream<String, Error> {
         record("start:\(profile)")
+        apply(options, to: profile)
         return AsyncThrowingStream { c in
             Task {
                 for line in ["INFO[0000] starting colima", "INFO[0000] runtime: docker",
@@ -56,7 +102,7 @@ public final class MockColima: ColimaControlling, @unchecked Sendable {
     public func stop(profile: String, force: Bool) async throws { record("stop:\(profile):\(force)"); setStatus(profile, "Stopped") }
     public func restart(profile: String) async throws { record("restart:\(profile)"); setStatus(profile, "Running") }
     public func delete(profile: String) async throws {
-        record("delete:\(profile)"); lock.lock(); profiles.removeAll { $0.name == profile }; lock.unlock()
+        record("delete:\(profile)"); lock.lock(); profiles.removeAll { $0.name == profile }; configs[profile] = nil; lock.unlock()
     }
     public func startKubernetes(profile: String) -> AsyncThrowingStream<String, Error> {
         record("kubernetes-start:\(profile)")

@@ -70,13 +70,43 @@ public struct ColimaStartOptions: Hashable, Sendable {
     public var runtime: String?      // docker | containerd
     public var vmType: String?       // qemu | vz | krunkit
     public var mountType: String?    // sshfs | 9p | virtiofs
+    public var arch: String?         // aarch64 | x86_64
     public var kubernetes: Bool?
     public var rosetta: Bool?
+    /// Gives the VM an IP address reachable from the Mac (`--network-address`). Colima cannot
+    /// turn it off again once a VM has it.
+    public var networkAddress: Bool?
 
     public init(cpus: Int? = nil, memoryGiB: Int? = nil, diskGiB: Int? = nil, runtime: String? = nil,
-                vmType: String? = nil, mountType: String? = nil, kubernetes: Bool? = nil, rosetta: Bool? = nil) {
+                vmType: String? = nil, mountType: String? = nil, arch: String? = nil, kubernetes: Bool? = nil,
+                rosetta: Bool? = nil, networkAddress: Bool? = nil) {
         self.cpus = cpus; self.memoryGiB = memoryGiB; self.diskGiB = diskGiB; self.runtime = runtime
-        self.vmType = vmType; self.mountType = mountType; self.kubernetes = kubernetes; self.rosetta = rosetta
+        self.vmType = vmType; self.mountType = mountType; self.arch = arch; self.kubernetes = kubernetes
+        self.rosetta = rosetta; self.networkAddress = networkAddress
+    }
+}
+
+/// A profile's saved settings, read from `~/.colima/<profile>/colima.yaml`. Colima reads this
+/// file on every start, so it holds what the VM gets next time, even while it is stopped.
+/// Fields are nil when the file does not set them.
+public struct ColimaConfig: Hashable, Sendable {
+    public var cpus: Int?
+    public var memoryGiB: Double?
+    public var diskGiB: Int?
+    public var arch: String?
+    public var runtime: String?
+    public var vmType: String?
+    public var mountType: String?
+    public var kubernetes: Bool?
+    public var rosetta: Bool?
+    public var networkAddress: Bool?
+
+    public init(cpus: Int? = nil, memoryGiB: Double? = nil, diskGiB: Int? = nil, arch: String? = nil,
+                runtime: String? = nil, vmType: String? = nil, mountType: String? = nil, kubernetes: Bool? = nil,
+                rosetta: Bool? = nil, networkAddress: Bool? = nil) {
+        self.cpus = cpus; self.memoryGiB = memoryGiB; self.diskGiB = diskGiB; self.arch = arch
+        self.runtime = runtime; self.vmType = vmType; self.mountType = mountType; self.kubernetes = kubernetes
+        self.rosetta = rosetta; self.networkAddress = networkAddress
     }
 }
 
