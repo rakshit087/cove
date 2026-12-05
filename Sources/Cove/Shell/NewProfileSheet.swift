@@ -1,22 +1,80 @@
 import SwiftUI
 import CoveKit
 
-/// Asks for a name for a new Colima profile and selects it. Nothing starts here: Colima
-/// creates the profile and its VM when the user presses Start.
+/// Name and settings for a new Colima profile. Colima creates the profile and its VM on the
+/// first Start: with "Start now" on that happens right away, otherwise the profile is selected
+/// and starts with these settings when the user presses Start.
 struct NewProfileSheet: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var touched = false
+    @State private var draft = ProfileDraft.defaults()
+    @AppStorage("newProfileStartNow") private var startNow = true
+
+    private var trimmed: String { name.trimmingCharacters(in: .whitespaces) }
+    private var validation: String? {
+        if model.profiles.contains(where: { $0.name == trimmed }) {
+            return "A profile named “\(ColimaProfile.displayName(for: trimmed))” already exists."
+        }
+        return AppModel.isValidProfileName(trimmed) ? nil : "Use letters, numbers, “-” or “_”, starting with a letter or number."
+    }
+    private var canCreate: Bool { !trimmed.isEmpty && validation == nil }
 
     var body: some View {
-        CreateNameSheet(
-            title: "New Profile", fieldLabel: "Name", placeholder: "dev",
-            subtitle: "A profile is a separate Colima VM with its own containers, images and volumes.",
-            systemImage: "plus.circle",
-            footnote: "The VM is created when you start it. Use letters, numbers, “-” or “_”.",
-            validate: { name in
-                if model.profiles.contains(where: { $0.name == name }) { return "A profile named “\(ColimaProfile.displayName(for: name))” already exists." }
-                return AppModel.isValidProfileName(name)
-                    ? nil : "Use letters, numbers, “-” or “_”, starting with a letter or number."
-            },
-            create: { name in model.prepareNewProfile(name) })
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: Brand.Metrics.sheetSpacing) {
+                SheetHeader(title: "New Profile",
+                            subtitle: "A profile is a separate Colima VM with its own containers, images and volumes.",
+                            systemImage: "plus.circle")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Name").font(Brand.Typography.fieldLabel)
+                    TextField("Name", text: $name, prompt: Text("dev"))
+                        .labelsHidden()
+                        .textFieldStyle(.roundedBorder)
+                        .controlSize(.large)
+                        .onSubmit(create)
+                        .onChange(of: name) { _, _ in touched = true }
+                    Group {
+                        if touched, !trimmed.isEmpty, let validation {
+                            Label(validation, systemImage: "exclamationmark.circle.fill").foregroundStyle(.red)
+                        } else {
+                            Text("Use letters, numbers, “-” or “_”.").foregroundStyle(.secondary)
+                        }
+                    }
+                    .font(Brand.Typography.fieldNote)
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding([.horizontal, .top], Brand.Metrics.sheetPadding)
+
+            ProfileForm(draft: $draft)
+                .scrollContentBackground(.hidden)
+
+            HStack {
+                Toggle("Start now", isOn: $startNow)
+                    .toggleStyle(.checkbox)
+                    .help("Create the VM right away. Otherwise it is created the first time you press Start.")
+                Spacer()
+                Button("Cancel", role: .cancel) { dismiss() }
+                    .keyboardShortcut(.cancelAction).modifier(SecondarySheetButton())
+                Button("Create", action: create)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!canCreate)
+            }
+            .controlSize(.large)
+            .padding(Brand.Metrics.sheetPadding)
+        }
+        .frame(width: Brand.Metrics.sheetWidthWide, height: 640)
     }
+
+    private func create() {
+        guard canCreate else { touched = true; return }
+        model.prepareNewProfile(trimmed, options: draft.createOptions, startNow: startNow)
+        dismiss()
+    }
+}
+
+#Preview {
+    NewProfileSheet().environment(AppModel.preview())
 }
