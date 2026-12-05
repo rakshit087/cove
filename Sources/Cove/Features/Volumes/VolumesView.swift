@@ -27,7 +27,11 @@ struct VolumesView: View {
     var body: some View {
         let rows = rows
         Group {
-            if store.hasLoaded && store.volumes.isEmpty {
+            if let error = store.loadError, !store.hasLoaded {
+                LoadFailedView(what: "Volumes", message: error) { await store.load() }
+            } else if !store.hasLoaded {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if store.volumes.isEmpty {
                 ContentUnavailableView {
                     Label("No Volumes", systemImage: "externaldrive")
                 } description: {
@@ -35,18 +39,16 @@ struct VolumesView: View {
                 } actions: {
                     Button("New Volume…") { showCreate = true }
                 }
-            } else if store.hasLoaded && rows.isEmpty {
+            } else if rows.isEmpty {
                 ContentUnavailableView.search(text: searchText)
             } else {
                 table(rows)
             }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if store.hasLoaded && !store.volumes.isEmpty {
-                TableFooter(text: "\(rows.count) volume\(rows.count == 1 ? "" : "s")")
-            }
-        }
+        // Fill the pane so the header bar stays on top when an empty state replaces the table.
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .navigationTitle("Volumes")
+        .navigationSubtitle(store.hasLoaded ? Fmt.count(rows.count, of: store.volumes.count, "volume") : "")
         .listHeader(text: $searchText, prompt: "Filter volumes") {
             Button { showCreate = true } label: { Label("New Volume…", systemImage: "plus") }
                 .keyboardShortcut("n", modifiers: .command)
@@ -113,7 +115,7 @@ struct VolumesView: View {
             .width(min: 80, ideal: 110)
             TableColumn("Mountpoint", value: \.mountpoint) { row in
                 Text(row.mountpoint)
-                    .font(.system(.body, design: .monospaced))
+                    .font(Brand.Typography.code)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)

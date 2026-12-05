@@ -36,7 +36,11 @@ struct ImagesView: View {
     var body: some View {
         let rows = rows
         Group {
-            if store.hasLoaded && store.images.isEmpty {
+            if let error = store.loadError, !store.hasLoaded {
+                LoadFailedView(what: "Images", message: error) { await store.load() }
+            } else if !store.hasLoaded {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if store.images.isEmpty {
                 ContentUnavailableView {
                     Label("No Images", systemImage: "square.stack.3d.up")
                 } description: {
@@ -44,16 +48,25 @@ struct ImagesView: View {
                 } actions: {
                     Button("Pull Image…") { showPull = true }
                 }
-            } else if store.hasLoaded && rows.isEmpty {
+            } else if rows.isEmpty && searchText.trimmingCharacters(in: .whitespaces).isEmpty {
+                // Only untagged images, and they are hidden.
+                ContentUnavailableView {
+                    Label("No Tagged Images", systemImage: "eye.slash")
+                } description: {
+                    Text("Untagged images are hidden.")
+                } actions: {
+                    Button("Show Untagged") { hideDangling = false }
+                }
+            } else if rows.isEmpty {
                 ContentUnavailableView.search(text: searchText)
             } else {
                 table(rows)
             }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if store.hasLoaded && !store.images.isEmpty { TableFooter(text: footerText(rows)) }
-        }
+        // Fill the pane so the header bar stays on top when an empty state replaces the table.
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .navigationTitle("Images")
+        .navigationSubtitle(subtitle(rows))
         .listHeader(text: $searchText, prompt: "Filter images") {
             Button { showPull = true } label: { Label("Pull Image…", systemImage: "arrow.down.circle") }
                 .keyboardShortcut("n", modifiers: .command)
@@ -98,10 +111,12 @@ struct ImagesView: View {
         pendingDelete = PendingDelete(ids: chosen.map(\.id), force: force, label: chosen[0].reference)
     }
 
-    private func footerText(_ rows: [ImageRow]) -> String {
+    /// "4 images · 768 MB" under the title, or "2 of 4 images · 161 MB" while filtered.
+    private func subtitle(_ rows: [ImageRow]) -> String {
+        guard store.hasLoaded else { return "" }
         let total = rows.reduce(Int64(0)) { $0 + $1.size }
-        let count = "\(rows.count) image\(rows.count == 1 ? "" : "s")"
-        return "\(count), \(Fmt.bytes(total))"
+        let count = Fmt.count(rows.count, of: store.images.count, "image")
+        return rows.isEmpty ? count : "\(count) · \(Fmt.bytes(total))"
     }
 
     private func table(_ rows: [ImageRow]) -> some View {
@@ -115,7 +130,7 @@ struct ImagesView: View {
             }
             .width(min: 60, ideal: 110)
             TableColumn("Image ID", value: \.shortID) { row in
-                Text(row.shortID).font(.system(.body, design: .monospaced)).foregroundStyle(.secondary)
+                Text(row.shortID).font(Brand.Typography.code).foregroundStyle(.secondary)
             }
             .width(min: 100, ideal: 120)
             TableColumn("Created", value: \.created) { row in
@@ -126,10 +141,12 @@ struct ImagesView: View {
                 Text(Fmt.bytes(row.size)).monospacedDigit().foregroundStyle(.secondary)
             }
             .width(min: 70, ideal: 90)
+            .alignment(.numeric)
             TableColumn("In Use", value: \.inUse) { row in
                 Text(row.inUse == 0 ? "—" : "\(row.inUse)").monospacedDigit().foregroundStyle(.secondary)
             }
             .width(min: 50, ideal: 70)
+            .alignment(.numeric)
         }
         .onDeleteCommand { requestDelete(selection, force: false) }
         .contextMenu(forSelectionType: ImageRow.ID.self) { ids in

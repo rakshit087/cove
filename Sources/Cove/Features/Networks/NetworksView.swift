@@ -27,7 +27,11 @@ struct NetworksView: View {
     var body: some View {
         let rows = rows
         Group {
-            if store.hasLoaded && store.networks.isEmpty {
+            if let error = store.loadError, !store.hasLoaded {
+                LoadFailedView(what: "Networks", message: error) { await store.load() }
+            } else if !store.hasLoaded {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if store.networks.isEmpty {
                 ContentUnavailableView {
                     Label("No Networks", systemImage: "network")
                 } description: {
@@ -35,18 +39,16 @@ struct NetworksView: View {
                 } actions: {
                     Button("New Network…") { showCreate = true }
                 }
-            } else if store.hasLoaded && rows.isEmpty {
+            } else if rows.isEmpty {
                 ContentUnavailableView.search(text: searchText)
             } else {
                 table(rows)
             }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if store.hasLoaded && !store.networks.isEmpty {
-                TableFooter(text: "\(rows.count) network\(rows.count == 1 ? "" : "s")")
-            }
-        }
+        // Fill the pane so the header bar stays on top when an empty state replaces the table.
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .navigationTitle("Networks")
+        .navigationSubtitle(store.hasLoaded ? Fmt.count(rows.count, of: store.networks.count, "network") : "")
         .listHeader(text: $searchText, prompt: "Filter networks") {
             Button { showCreate = true } label: { Label("New Network…", systemImage: "plus") }
                 .keyboardShortcut("n", modifiers: .command)
@@ -109,10 +111,15 @@ struct NetworksView: View {
         Table(rows, selection: $selection, sortOrder: $sortOrder) {
             TableColumn("Name", value: \.name) { row in
                 HStack(spacing: 6) {
-                    if row.isBuiltIn {
-                        Image(systemName: "lock.fill").foregroundStyle(.secondary)
-                            .help("Built-in network; it cannot be deleted")
-                    }
+                    // Fixed slot, empty for user networks, so every name starts at the same x.
+                    Image(systemName: "lock.fill")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .frame(width: Brand.Metrics.leadingSlot)
+                        .opacity(row.isBuiltIn ? 1 : 0)
+                        .help(row.isBuiltIn ? "Built-in network; it cannot be deleted" : "")
+                        .accessibilityLabel(row.isBuiltIn ? "Built-in" : "")
+                        .accessibilityHidden(!row.isBuiltIn)
                     Text(row.name).lineLimit(1)
                 }
             }
@@ -127,16 +134,17 @@ struct NetworksView: View {
             .width(min: 50, ideal: 70)
             TableColumn("Subnet", value: \.subnet) { row in
                 Text(row.subnet.isEmpty ? "—" : row.subnet)
-                    .font(.system(.body, design: .monospaced)).foregroundStyle(.secondary)
+                    .font(Brand.Typography.code).foregroundStyle(.secondary)
             }
             .width(min: 100, ideal: 140)
             TableColumn("Gateway", value: \.gateway) { row in
                 Text(row.gateway.isEmpty ? "—" : row.gateway)
-                    .font(.system(.body, design: .monospaced)).foregroundStyle(.secondary)
+                    .font(Brand.Typography.code).foregroundStyle(.secondary)
             }
             .width(min: 90, ideal: 120)
             TableColumn("Internal", value: \.internalSort) { row in
-                if row.isInternal { Image(systemName: "checkmark").foregroundStyle(.secondary) }
+                // Text on every row, so the column never looks empty or broken.
+                Text(row.isInternal ? "Yes" : "No").foregroundStyle(.secondary)
             }
             .width(min: 50, ideal: 70)
         }

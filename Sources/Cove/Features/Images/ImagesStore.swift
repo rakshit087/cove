@@ -43,6 +43,8 @@ final class ImagesStore {
     let docker: any DockerAPI
     private(set) var images: [ImageRow] = []
     private(set) var hasLoaded = false
+    /// Why the first load failed; the screen shows it with a Try Again button.
+    private(set) var loadError: String?
     var errorMessage: String?
 
     init(docker: any DockerAPI) { self.docker = docker }
@@ -51,8 +53,11 @@ final class ImagesStore {
         do {
             images = try await docker.listImages().map(ImageRow.init)
             hasLoaded = true
+            loadError = nil
+        } catch is CancellationError {
         } catch {
-            if !hasLoaded { errorMessage = error.friendlyMessage }
+            // Only a failed first load is shown; later refresh failures keep the last list.
+            if !hasLoaded { loadError = error.friendlyMessage }
         }
     }
 
@@ -60,9 +65,15 @@ final class ImagesStore {
         var failures: [String] = []
         for id in ids {
             do { try await docker.removeImage(id: id, force: force) }
-            catch { failures.append(error.friendlyMessage) }
+            catch { failures.append("“\(displayName(id))”: \(error.friendlyMessage)") }
         }
         await load()
         if !failures.isEmpty { errorMessage = failures.joined(separator: "\n\n") }
+    }
+
+    /// Name for messages, like the other screens use: the tag, or the short ID when untagged.
+    private func displayName(_ id: String) -> String {
+        guard let row = images.first(where: { $0.id == id }) else { return id }
+        return row.isDangling ? row.shortID : row.reference
     }
 }
