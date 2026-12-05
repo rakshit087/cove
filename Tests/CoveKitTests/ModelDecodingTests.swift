@@ -11,6 +11,12 @@ import Foundation
         #expect(list.first?.isRunning == true)
     }
 
+    @Test func profileDisplayNameCapitalizesOnlyDefault() {
+        #expect(ColimaProfile.displayName(for: "default") == "Default")
+        #expect(ColimaProfile.displayName(for: "work") == "work")
+        #expect(ColimaProfile.displayName(for: "Default") == "Default")
+    }
+
     @Test func decodesColimaStatus() throws {
         let json = #"{"display_name":"colima","driver":"vz","arch":"aarch64","runtime":"docker","docker_socket":"unix:///Users/x/.colima/default/docker.sock","kubernetes":false,"cpu":4,"memory":8589934592,"disk":107374182400}"#
         let s = try JSONDecoder().decode(ColimaStatus.self, from: Data(json.utf8))

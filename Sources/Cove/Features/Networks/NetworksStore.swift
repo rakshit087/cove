@@ -33,6 +33,8 @@ final class NetworksStore {
     let docker: any DockerAPI
     private(set) var networks: [NetworkRow] = []
     private(set) var hasLoaded = false
+    /// Why the first load failed; the screen shows it with a Try Again button.
+    private(set) var loadError: String?
     var errorMessage: String?
 
     init(docker: any DockerAPI) { self.docker = docker }
@@ -41,8 +43,11 @@ final class NetworksStore {
         do {
             networks = try await docker.listNetworks().map(NetworkRow.init)
             hasLoaded = true
+            loadError = nil
+        } catch is CancellationError {
         } catch {
-            if !hasLoaded { errorMessage = error.friendlyMessage }
+            // Only a failed first load is shown; later refresh failures keep the last list.
+            if !hasLoaded { loadError = error.friendlyMessage }
         }
     }
 

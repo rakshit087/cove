@@ -267,7 +267,7 @@ struct ServiceDetailView: View {
                         HStack(spacing: 4) {
                             Text(dns).font(Brand.Typography.code).lineLimit(1).truncationMode(.middle)
                                 .textSelection(.enabled)
-                            KubeCopyButton(value: dns, help: "Copy DNS name")
+                            CopyButton(value: dns, help: "Copy DNS name")
                         }
                     }
                     if !s.externalAddresses.isEmpty {
@@ -381,8 +381,14 @@ struct ScaleDeploymentSheet: View {
                 }
             }
             Text("Currently \(deployment.readyText) ready.").font(Brand.Typography.fieldNote).foregroundStyle(.secondary)
-            SheetButtons(actionTitle: "Scale", isEnabled: replicas != deployment.replicas,
-                         cancel: { dismiss() }, action: { apply(replicas); dismiss() })
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                    .modifier(SecondarySheetButton())
+                Button("Scale") { apply(replicas); dismiss() }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(replicas == deployment.replicas)
+            }
         }
         .padding(Brand.Metrics.sheetPadding)
         .frame(width: Brand.Metrics.sheetWidth)

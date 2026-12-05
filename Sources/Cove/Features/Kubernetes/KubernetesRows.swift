@@ -214,7 +214,7 @@ struct K8sIconTile: View {
             }
             .overlay(alignment: .bottomTrailing) {
                 if let state {
-                    StatusDot(state: state)
+                    StatusDot(state: state, size: size * 0.3)
                         .background(Circle().fill(Color(nsColor: .windowBackgroundColor)).padding(-1.5))
                         .offset(x: 2, y: 2)
                         .accessibilityHidden(true)

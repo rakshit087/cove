@@ -16,8 +16,8 @@ struct ContainerContextMenu: View {
         }
         .disabled(container.firstPublishedPort == nil)
         Divider()
-        Button("Copy ID") { Clipboard.copy(container.id) }
-        Button("Copy Name") { Clipboard.copy(container.displayName) }
-        Button("Copy Image") { Clipboard.copy(container.image) }
+        Button("Copy Name", systemImage: "doc.on.doc") { Clipboard.copy(container.displayName) }
+        Button("Copy ID", systemImage: "number") { Clipboard.copy(container.id) }
+        Button("Copy Image", systemImage: "square.stack.3d.up") { Clipboard.copy(container.image) }
     }
 }

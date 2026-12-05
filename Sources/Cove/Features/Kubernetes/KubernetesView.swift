@@ -298,7 +298,7 @@ private struct KubectlMissingView: View {
         } actions: {
             HStack(spacing: 6) {
                 Text("brew install kubectl").font(Brand.Typography.code).textSelection(.enabled)
-                KubeCopyButton(value: "brew install kubectl", help: "Copy command")
+                CopyButton(value: "brew install kubectl", help: "Copy command")
             }
             .padding(.horizontal, 10).padding(.vertical, 6)
             .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: Brand.Metrics.cornerRadius))

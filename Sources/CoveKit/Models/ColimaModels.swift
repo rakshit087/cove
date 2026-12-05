@@ -15,6 +15,11 @@ public struct ColimaProfile: Codable, Hashable, Identifiable, Sendable {
     public var runtime: String?
 
     public var id: String { name }
+
+    /// Name to show in the UI. Colima's "default" profile shows as "Default"; other names stay as typed.
+    /// Display only: commands, socket paths and settings keep the real name.
+    public static func displayName(for name: String) -> String { name == "default" ? "Default" : name }
+    public var displayName: String { Self.displayName(for: name) }
     public var isRunning: Bool { status?.lowercased() == "running" }
 
     public init(name: String, status: String? = nil, arch: String? = nil, cpus: Int? = nil,

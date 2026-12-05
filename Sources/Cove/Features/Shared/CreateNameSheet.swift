@@ -23,11 +23,11 @@ struct CreateNameSheet: View {
     private var validation: String? { validate(trimmed) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: Brand.Metrics.sheetSpacing) {
             SheetHeader(title: title, subtitle: subtitle, systemImage: systemImage)
 
             VStack(alignment: .leading, spacing: 6) {
-                Text(fieldLabel).font(.callout.weight(.medium))
+                Text(fieldLabel).font(Brand.Typography.fieldLabel)
                 TextField(fieldLabel, text: $name, prompt: Text(placeholder))
                     .labelsHidden()
                     .textFieldStyle(.roundedBorder)
@@ -54,15 +54,15 @@ struct CreateNameSheet: View {
             HStack {
                 if isWorking { ProgressView().controlSize(.small) }
                 Spacer()
-                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction).modifier(SecondarySheetButton())
                 Button("Create", action: submit)
                     .keyboardShortcut(.defaultAction)
                     .disabled(trimmed.isEmpty || validation != nil || isWorking)
             }
             .controlSize(.large)
         }
-        .padding(20)
-        .frame(width: 420)
+        .padding(Brand.Metrics.sheetPadding)
+        .frame(width: Brand.Metrics.sheetWidth)
     }
 
     private func submit() {

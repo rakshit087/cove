@@ -2,27 +2,6 @@ import SwiftUI
 import Observation
 import CoveKit
 
-/// Small copy-to-clipboard button that shows a checkmark for a moment.
-struct KubeCopyButton: View {
-    let value: String
-    var help = "Copy"
-    @State private var copied = false
-
-    var body: some View {
-        Button {
-            Pasteboard.copy(value)
-            copied = true
-            Task { try? await Task.sleep(for: .seconds(1.2)); copied = false }
-        } label: {
-            Image(systemName: copied ? "checkmark" : "doc.on.doc")
-                .frame(width: Brand.Metrics.controlIcon, height: Brand.Metrics.controlIcon)
-        }
-        .buttonStyle(.borderless)
-        .help(help)
-        .accessibilityLabel(help)
-    }
-}
-
 /// Streams `kubectl logs -f` for one container; batches UI updates and caps memory.
 @MainActor
 @Observable
