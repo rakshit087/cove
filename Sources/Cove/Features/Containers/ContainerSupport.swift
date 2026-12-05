@@ -49,7 +49,8 @@ extension ContainerSummary {
     var firstPublishedPort: Int? { ContainerListLogic.publishedPorts(self).first?.publicPort }
 }
 
-/// Container state dot: green when running, amber when paused or restarting, a hollow dimmed
+/// Container state dot: theme lime when running (with a thin dark edge so it holds on the lime
+/// selection), amber when paused or restarting, a hollow dimmed
 /// ring when stopped. The state is in the tooltip and VoiceOver label.
 struct StatusDot: View {
     let state: String
@@ -60,6 +61,7 @@ struct StatusDot: View {
             switch state {
             case "running":
                 Circle().fill(Brand.statusRunning)
+                    .overlay(Circle().strokeBorder(.black.opacity(0.28), lineWidth: max(0.75, size * 0.08)))
             case "paused", "restarting":
                 Circle().fill(Brand.statusWarning)
             default:
