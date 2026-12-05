@@ -6,6 +6,7 @@ struct VMUnavailableView: View {
     @Environment(AppModel.self) private var model
 
     static let installCommand = "brew install colima docker"
+    @State private var copiedInstall = false
 
     var body: some View {
         switch model.vmState {
@@ -19,31 +20,38 @@ struct VMUnavailableView: View {
             }
         case .notInstalled:
             ContentUnavailableView {
-                Label("Colima is not installed", systemImage: "exclamationmark.triangle")
+                Label("Colima Not Installed", systemImage: "exclamationmark.triangle")
             } description: {
                 Text("Cove needs Colima and the Docker command line tools. Install them with Homebrew:")
             } actions: {
                 VStack(spacing: 10) {
                     Text(Self.installCommand)
-                        .font(.system(.body, design: .monospaced))
+                        .font(Brand.Typography.code)
                         .textSelection(.enabled)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
+                        .padding(.horizontal, Brand.Metrics.fieldPaddingH)
+                        .padding(.vertical, Brand.Metrics.fieldPaddingV)
+                        .background(.quaternary, in: RoundedRectangle(cornerRadius: Brand.Metrics.cornerRadius))
                     HStack {
-                        Button("Copy") {
-                            NSPasteboard.general.clearContents()
-                            NSPasteboard.general.setString(Self.installCommand, forType: .string)
+                        Button {
+                            Clipboard.copy(Self.installCommand)
+                            flashCopied($copiedInstall)
+                        } label: {
+                            // Same title either way so the button does not change width.
+                            Label("Copy Command", systemImage: copiedInstall ? "checkmark" : "doc.on.doc")
                         }
-                        Button("Check Again") { Task { await model.refresh() } }
+                        Button { Task { await model.refresh() } } label: {
+                            Label("Check Again", systemImage: "arrow.clockwise")
+                        }
                     }
+                    // Size to the labels, not to the command box above.
+                    .fixedSize()
                 }
             }
         case .stuck:
             ContentUnavailableView {
-                Label("Colima is not responding", systemImage: "exclamationmark.octagon")
+                Label("Colima Not Responding", systemImage: "exclamationmark.octagon")
             } description: {
-                Text("The VM for \u{201C}\(model.selectedProfile)\u{201D} reports it is running, but Docker has not answered for more than \(Int(AppModel.stuckThreshold)) seconds. Force stopping ends the VM process so you can start it again.")
+                Text("The VM for \u{201C}\(model.selectedProfileTitle)\u{201D} reports it is running, but Docker has not answered for more than \(Int(AppModel.stuckThreshold)) seconds. Force stopping ends the VM process so you can start it again.")
             } actions: {
                 Button("Force Stop", role: .destructive) { model.stop(force: true) }
                     .buttonStyle(.borderedProminent)
@@ -57,9 +65,9 @@ struct VMUnavailableView: View {
         case .stopped, .running:
             // `.running` with no client is the instant before the first poll connects.
             ContentUnavailableView {
-                Label("Colima is not running", systemImage: "power")
+                Label("Colima Not Running", systemImage: "power")
             } description: {
-                Text("Start the \u{201C}\(model.selectedProfile)\u{201D} VM to see containers, images, volumes and networks.")
+                Text("Start the \u{201C}\(model.selectedProfileTitle)\u{201D} VM to see containers, images, volumes and networks.")
             } actions: {
                 Button("Start Colima") { model.start() }
                     .buttonStyle(.borderedProminent)
@@ -76,12 +84,13 @@ private struct StartingView: View {
     var body: some View {
         VStack(spacing: 12) {
             ProgressView().controlSize(.large)
-            Text("Starting \u{201C}\(model.selectedProfile)\u{201D}…")
+            Text("Starting \u{201C}\(model.selectedProfileTitle)\u{201D}…")
                 .font(.title2.weight(.semibold))
             Text("The first start downloads a VM image and can take a few minutes.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
-            logView
+            // No empty box before `colima start` prints its first line.
+            if !model.startLog.isEmpty { logView }
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -93,13 +102,13 @@ private struct StartingView: View {
                 LazyVStack(alignment: .leading, spacing: 2) {
                     ForEach(Array(model.startLog.enumerated()), id: \.offset) { index, line in
                         Text(line)
-                            .font(.system(.caption, design: .monospaced))
+                            .font(Brand.Typography.codeSmall)
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .id(index)
                     }
                 }
-                .padding(10)
+                .padding(Brand.Metrics.fieldPaddingH)
             }
             .onChange(of: model.startLog.count) { _, count in
                 guard count > 0 else { return }
@@ -107,8 +116,8 @@ private struct StartingView: View {
             }
         }
         .frame(maxWidth: 560, maxHeight: 260)
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.separator))
+        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: Brand.Metrics.cornerRadius))
+        .overlay(RoundedRectangle(cornerRadius: Brand.Metrics.cornerRadius).strokeBorder(.separator))
     }
 }
 

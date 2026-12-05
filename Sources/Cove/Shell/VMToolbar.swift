@@ -11,7 +11,7 @@ struct ProfilePicker: View {
             Picker("Profile", selection: $model.selectedProfile) {
                 ForEach(names, id: \.self) { name in
                     Label {
-                        Text(name)
+                        Text(ColimaProfile.displayName(for: name))
                     } icon: {
                         Image(systemName: "circle.fill")
                             .symbolRenderingMode(.palette)
@@ -22,10 +22,12 @@ struct ProfilePicker: View {
             }
             .pickerStyle(.inline)
             .labelsHidden()
+            Divider()
+            Button { model.showNewProfile = true } label: { Label("New Profile…", systemImage: "plus") }
         } label: {
             HStack(spacing: 6) {
                 ColorDot(color: color(for: model.selectedProfile))
-                Text(model.selectedProfile)
+                Text(model.selectedProfileTitle)
             }
         }
         .menuIndicator(.visible)
@@ -41,7 +43,7 @@ struct ProfilePicker: View {
     }
 
     private func color(for name: String) -> Color {
-        model.profiles.first { $0.name == name }?.isRunning == true ? .green : .gray
+        model.profiles.first { $0.name == name }?.isRunning == true ? Brand.running : .gray
     }
 }
 

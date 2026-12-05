@@ -48,7 +48,7 @@ struct MenuBarView: View {
     private var header: some View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(model.selectedProfile).font(.headline)
+                Text(model.selectedProfileTitle).font(.headline)
                 HStack(spacing: 5) {
                     ColorDot(color: model.vmState.tint, size: 7)
                     Text(model.vmState.label).font(.caption).foregroundStyle(.secondary)
@@ -177,7 +177,7 @@ private struct MenuBarContainerRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            ColorDot(color: .green, size: 7)
+            StatusDot(state: "running", size: 7)
             VStack(alignment: .leading, spacing: 1) {
                 Text(container.displayName).lineLimit(1)
                 Text(container.image).font(.caption).foregroundStyle(.secondary).lineLimit(1)

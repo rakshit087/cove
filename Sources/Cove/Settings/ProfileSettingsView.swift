@@ -10,7 +10,7 @@ struct ProfileSettingsView: View {
     var body: some View {
         Form {
             Section("Selected Profile") {
-                LabeledContent("Name", value: model.selectedProfile)
+                LabeledContent("Name", value: model.selectedProfileTitle)
                 LabeledContent("State") {
                     HStack(spacing: 6) {
                         ColorDot(color: model.vmState.tint)
@@ -25,7 +25,7 @@ struct ProfileSettingsView: View {
                     row("Runtime", status.runtime)
                     row("Mount type", status.mountType)
                     row("IP address", status.ipAddress)
-                    row("Docker socket", status.dockerSocket.map { $0.replacingOccurrences(of: "unix://", with: "") }, monospaced: true)
+                    row("Docker socket", status.dockerSocket.map { ($0.replacingOccurrences(of: "unix://", with: "") as NSString).abbreviatingWithTildeInPath }, monospaced: true)
                 }
                 Section("Resources") {
                     row("CPUs", status.cpu.map(String.init))
@@ -47,7 +47,7 @@ struct ProfileSettingsView: View {
     private func row(_ title: String, _ value: String?, monospaced: Bool = false) -> some View {
         LabeledContent(title) {
             Text(value ?? "—")
-                .font(monospaced ? .callout.monospaced() : .body)
+                .font(monospaced ? Brand.Typography.code : .body)
                 .foregroundStyle(.secondary)
                 .help(value ?? "")
                 .textSelection(.enabled)

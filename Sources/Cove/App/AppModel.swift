@@ -32,12 +32,21 @@ final class AppModel {
     var selectedProfile: String = "default" {
         didSet {
             guard selectedProfile != oldValue else { return }
+            // Switching away from a not-yet-created profile drops it.
+            if selectedProfile != newProfileName { newProfileName = nil }
             resetDocker()
             startLog = []
             Task { await refresh() }
         }
     }
     var vmState: VMState = .unknown
+    /// Shows the New Profile sheet (sidebar swipe, profile menu, VM › New Profile…).
+    var showNewProfile = false
+    /// Shows the welcome cards (first launch, Help › Welcome to Cove…, Settings).
+    var showOnboarding = false
+    /// A profile chosen in the New Profile sheet that Colima has not created yet.
+    /// Colima creates it (and its VM) on the first Start.
+    private(set) var newProfileName: String?
     var selection: SidebarItem? = .containers
     /// nil when the selected profile's VM is not running.
     var docker: (any DockerAPI)?
@@ -68,8 +77,8 @@ final class AppModel {
     static func live() -> AppModel {
         let model: AppModel
         let env = ProcessInfo.processInfo.environment
-        if env["COVE_MOCK"] == "1" {
-            model = .preview()
+        if let mock = env["COVE_MOCK"], !mock.isEmpty {
+            model = .preview(scenario: mock)
         } else if let socket = env["COVE_DEV_DOCKER_SOCKET"], !socket.isEmpty {
             // Dev mode: fake Colima profile, real Docker daemon at `socket` (e.g. OrbStack's).
             // Lets the screens run against a real engine when colima is not installed.
@@ -83,13 +92,58 @@ final class AppModel {
         return model
     }
 
-    static func preview() -> AppModel {
-        let mock = MockDocker()
-        let m = AppModel(colima: MockColima(), makeDocker: { _ in mock })
+    /// In-memory model. `scenario` (from `COVE_MOCK`) picks a state to look at:
+    /// `1` sample data, `empty` a running VM with no Docker objects, `stopped` the stopped
+    /// "work" profile, `missing` Colima not installed.
+    static func preview(scenario: String = "1") -> AppModel {
+        let mock = scenario == "empty"
+            ? MockDocker(containers: [], images: [], volumes: [], networks: [], logLines: [])
+            : MockDocker()
+        let m = AppModel(colima: MockColima(installed: scenario != "missing"), makeDocker: { _ in mock })
         m.profiles = MockColima.sampleProfiles
         m.vmState = .running
         m.docker = mock
+        if scenario == "stopped" { m.selectedProfile = "work" }
         return m
+    }
+
+    /// Known profiles, plus the selected one when it has not been created yet.
+    var profileNames: [String] {
+        var n = profiles.map(\.name)
+        if !n.contains(selectedProfile) { n.insert(selectedProfile, at: 0) }
+        return n
+    }
+
+    /// Colima profile names: letters, numbers, "-" and "_", starting with a letter or number.
+    static func isValidProfileName(_ name: String) -> Bool {
+        name.count <= 40 && name.range(of: "^[a-zA-Z0-9][a-zA-Z0-9_-]*$", options: .regularExpression) != nil
+    }
+
+    /// Selects `name` as a new profile. Nothing is created yet: the VM is made when the user starts it.
+    func prepareNewProfile(_ name: String) {
+        newProfileName = name
+        selectedProfile = name
+    }
+
+    /// The selected profile's name as shown in the UI ("Default" for Colima's "default").
+    var selectedProfileTitle: String { ColimaProfile.displayName(for: selectedProfile) }
+
+    /// Index of the selected profile in `profileNames`.
+    var selectedProfileIndex: Int { profileNames.firstIndex(of: selectedProfile) ?? 0 }
+
+    /// Selects the profile at `index` (ignored when out of range or while a lifecycle action runs).
+    @discardableResult
+    func selectProfile(at index: Int) -> Bool {
+        let names = profileNames
+        guard names.indices.contains(index), !vmState.isBusy else { return false }
+        selectedProfile = names[index]
+        return true
+    }
+
+    /// Moves to the previous (`-1`) or next (`+1`) profile. No wrap-around.
+    @discardableResult
+    func selectAdjacentProfile(_ step: Int) -> Bool {
+        selectProfile(at: selectedProfileIndex + step)
     }
 
     /// The selected profile's entry from the last poll, if it exists.
@@ -133,7 +187,8 @@ final class AppModel {
             return
         }
 
-        if !profiles.isEmpty, currentProfile == nil, transition == nil {
+        if let pending = newProfileName, profiles.contains(where: { $0.name == pending }) { newProfileName = nil }
+        if !profiles.isEmpty, currentProfile == nil, transition == nil, selectedProfile != newProfileName {
             selectedProfile = profiles[0].name
             return  // didSet triggers another refresh
         }
@@ -200,14 +255,14 @@ final class AppModel {
 
     // MARK: Actions
 
-    func start() {
+    func start(options: ColimaStartOptions = ColimaStartOptions()) {
         guard transition == nil else { return }
         let profile = selectedProfile
         begin(.starting)
         startLog = []
         Task {
             do {
-                for try await line in colima.start(profile: profile, options: ColimaStartOptions()) {
+                for try await line in colima.start(profile: profile, options: options) {
                     startLog.append(line)
                 }
             } catch {
