@@ -38,7 +38,7 @@ final class LogsModel {
             }
             finished = true
         } catch is CancellationError {
-        } catch { failure = error.localizedDescription }
+        } catch { failure = error.friendlyMessage }
         flush()
     }
 
@@ -77,22 +77,9 @@ struct ContainerLogsTab: View {
     }
 
     private var controls: some View {
-        HStack(spacing: 6) {
-            HStack(spacing: 5) {
-                Image(systemName: "line.3.horizontal.decrease").foregroundStyle(.secondary)
-                TextField("Filter", text: $filter, prompt: Text("Filter lines"))
-                    .textFieldStyle(.plain)
-                    .onExitCommand { filter = "" }
-                if !filter.isEmpty {
-                    Button { filter = "" } label: { Image(systemName: "xmark.circle.fill") }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(.secondary)
-                        .help("Clear filter")
-                }
-            }
-            .padding(.horizontal, 9)
-            .padding(.vertical, 5)
-            .background(.quaternary.opacity(0.7), in: Capsule())
+        HStack(spacing: Brand.Metrics.barSpacing) {
+            SearchField(text: $filter, prompt: "Filter lines", systemImage: "line.3.horizontal.decrease")
+            Spacer(minLength: 0)
             HStack(spacing: 4) {
                 HeaderToggle(isOn: $wrap, title: "Wrap Lines", systemImage: "text.append")
                     .help(wrap ? "Turn off line wrapping" : "Wrap long lines")
@@ -100,9 +87,10 @@ struct ContainerLogsTab: View {
                     .disabled(model.entries.isEmpty)
                     .help("Clear the lines shown so far")
             }
-            .modifier(PanelControlStyle(size: .small))
+            .modifier(PanelControlStyle())
         }
-        .padding(.horizontal, 10).padding(.vertical, 8)
+        .padding(.horizontal, Brand.Metrics.barPaddingH)
+        .padding(.vertical, Brand.Metrics.barPaddingV)
     }
 
     @ViewBuilder
@@ -128,7 +116,7 @@ struct ContainerLogsTab: View {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(lines) { line in
                         Text(line.text.isEmpty ? " " : line.text)
-                            .font(.system(.caption, design: .monospaced))
+                            .font(Brand.Typography.codeSmall)
                             .foregroundStyle(line.stream == .stderr ? Color.orange : Color.primary)
                             .padding(.vertical, 1)
                             .lineLimit(wrap ? nil : 1)
@@ -137,8 +125,8 @@ struct ContainerLogsTab: View {
                             .frame(maxWidth: wrap ? .infinity : nil, alignment: .leading)
                     }
                     Color.clear.frame(height: 1).id(Self.bottomID)
-                        .onAppear { atBottom = true }
-                        .onDisappear { atBottom = false }
+                        .onAppear { withAnimation(.easeOut(duration: 0.15)) { atBottom = true } }
+                        .onDisappear { withAnimation(.easeOut(duration: 0.15)) { atBottom = false } }
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
@@ -156,6 +144,8 @@ struct ContainerLogsTab: View {
                     .buttonStyle(.borderedProminent).controlSize(.small)
                     .padding(10)
                     .help("Jump to latest")
+                    .accessibilityLabel("Jump to latest")
+                    .transition(.opacity.combined(with: .scale(scale: 0.8)))
                 }
             }
         }

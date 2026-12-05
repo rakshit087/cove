@@ -33,8 +33,7 @@ private struct ContainersScreen: View {
                     .listHeader(text: $store.query, prompt: "Search containers") { controls }
                     .frame(width: min(max(listWidth, range.lowerBound), range.upperBound))
                 SplitDivider(width: $listWidth, range: range, defaultWidth: Self.defaultListWidth)
-                ContainerDetailView(container: store.container(id: store.selection), docker: docker,
-                                    store: store, tab: $tab)
+                detail(layout)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
@@ -55,7 +54,7 @@ private struct ContainersScreen: View {
             .toolbar {
                 VMToolbarItems()
             }
-            .alert("Docker Error", isPresented: Binding(get: { store.errorMessage != nil },
+            .alert("Container Error", isPresented: Binding(get: { store.errorMessage != nil },
                                                         set: { if !$0 { store.errorMessage = nil } })) {
                 Button("OK") { store.errorMessage = nil }
             } message: { Text(store.errorMessage ?? "") }
@@ -67,31 +66,74 @@ private struct ContainersScreen: View {
             } message: { _ in Text("Running containers are force-removed. This cannot be undone.") }
     }
 
+    /// The selected group's pane, or the selected container's.
+    @ViewBuilder
+    private func detail(_ layout: ContainerLayout) -> some View {
+        if let s = store.selection, ContainersStore.isGroupSelection(s), let g = group(for: s, in: layout) {
+            ContainerGroupDetail(title: g.title, systemImage: g.symbol, containers: g.containers,
+                                 docker: docker, store: store)
+                .id(s)
+        } else {
+            ContainerDetailView(container: store.container(id: store.selection), docker: docker,
+                                store: store, tab: $tab)
+        }
+    }
+
+    private func group(for selection: String, in layout: ContainerLayout)
+        -> (title: String, symbol: String, containers: [ContainerSummary])? {
+        if selection == ContainersStore.groupSelection(Self.standaloneKey) {
+            return layout.standalone.isEmpty ? nil : ("Standalone", "shippingbox", layout.standalone)
+        }
+        let key = String(selection.dropFirst(ContainersStore.groupSelectionPrefix.count))
+        return layout.groups.first { $0.project == key }.map { ($0.project, "square.3.layers.3d", $0.containers) }
+    }
+
+    /// Row ids in list order (groups and visible containers), for ↑ / ↓.
+    private func orderedIDs(_ layout: ContainerLayout) -> [String] {
+        var ids: [String] = []
+        for g in layout.groups {
+            ids.append(ContainersStore.groupSelection(g.project))
+            if expanded(g.project).wrappedValue { ids += g.containers.map(\.id) }
+        }
+        if !layout.standalone.isEmpty {
+            if layout.groups.isEmpty { ids += layout.standalone.map(\.id) } else {
+                ids.append(ContainersStore.groupSelection(Self.standaloneKey))
+                if expanded(Self.standaloneKey).wrappedValue { ids += layout.standalone.map(\.id) }
+            }
+        }
+        return ids
+    }
+
+    private func move(_ step: Int, in layout: ContainerLayout) {
+        let ids = orderedIDs(layout)
+        guard !ids.isEmpty else { return }
+        let i = store.selection.flatMap { ids.firstIndex(of: $0) } ?? (step > 0 ? -1 : ids.count)
+        store.selection = ids[max(0, min(ids.count - 1, i + step))]
+    }
+
+    // No List selection: the system highlight is blue and ignores the app tint. Rows draw the
+    // same soft lime as the sidebar, and ↑ / ↓ move it.
     private func containerList(_ layout: ContainerLayout) -> some View {
-        @Bindable var store = store
-        return List(selection: $store.selection) {
+        return List {
             ForEach(layout.groups) { group in
-                DisclosureGroup(isExpanded: expanded(group.project)) {
-                    ForEach(group.containers) { row($0) }
-                } label: {
-                    ContainerGroupHeader(title: group.project, containers: group.containers, store: store)
-                }
+                groupSection(key: group.project, title: group.project, systemImage: "square.3.layers.3d",
+                             containers: group.containers)
             }
             if !layout.standalone.isEmpty {
                 if layout.groups.isEmpty {
                     ForEach(layout.standalone) { row($0) }
                 } else {
-                    // Same shape as a compose group, so rows line up under one indent.
-                    DisclosureGroup(isExpanded: expanded(Self.standaloneKey)) {
-                        ForEach(layout.standalone) { row($0) }
-                    } label: {
-                        ContainerGroupHeader(title: "Standalone", systemImage: "shippingbox",
-                                             containers: layout.standalone, store: store)
-                    }
+                    groupSection(key: Self.standaloneKey, title: "Standalone", systemImage: "shippingbox",
+                                 containers: layout.standalone)
                 }
             }
         }
         .listStyle(.inset)
+        .listRowSeparator(.hidden)
+        .focusable()
+        .focusEffectDisabled()
+        .onKeyPress(.downArrow) { move(1, in: layout); return .handled }
+        .onKeyPress(.upArrow) { move(-1, in: layout); return .handled }
     }
 
     static let defaultListWidth: Double = 360
@@ -109,8 +151,42 @@ private struct ContainersScreen: View {
     private func row(_ c: ContainerSummary) -> some View {
         ContainerRow(container: c, isBusy: store.busy.contains(c.id), isSelected: store.selection == c.id,
                      onToggle: { store.toggle(c) }, onDelete: { store.confirmDelete([c]) })
-            .tag(c.id)
+            .contentShape(Rectangle())
+            .onTapGesture { store.selection = c.id }
+            .listRowBackground(SelectionFill(isSelected: store.selection == c.id).padding(.horizontal, 6))
+            .accessibilityAddTraits(store.selection == c.id ? .isSelected : [])
+            .listRowSeparator(.hidden)
             .contextMenu { ContainerContextMenu(container: c, store: store) }
+    }
+
+    /// Collapsible group built from flat rows (no DisclosureGroup), so the list draws no divider lines.
+    @ViewBuilder
+    private func groupSection(key: String, title: String, systemImage: String,
+                              containers: [ContainerSummary]) -> some View {
+        let open = expanded(key)
+        HStack(spacing: 6) {
+            Button { open.wrappedValue.toggle() } label: {
+                Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
+                    .rotationEffect(.degrees(open.wrappedValue ? 90 : 0))
+                    .foregroundStyle(.secondary).frame(width: 14, height: 22)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(open.wrappedValue ? "Collapse \(title)" : "Expand \(title)")
+            ContainerGroupHeader(title: title, systemImage: systemImage, containers: containers, store: store)
+        }
+        .padding(.top, 6)
+        .padding(.bottom, 2)
+        .contentShape(Rectangle())
+        // Selecting a group shows its containers and added-up stats on the right.
+        .onTapGesture { store.selection = ContainersStore.groupSelection(key) }
+        .listRowBackground(SelectionFill(isSelected: store.selection == ContainersStore.groupSelection(key))
+            .padding(.horizontal, 6))
+        .accessibilityAddTraits(store.selection == ContainersStore.groupSelection(key) ? .isSelected : [])
+        .listRowSeparator(.hidden)
+        if open.wrappedValue {
+            ForEach(containers) { row($0).padding(.leading, 20) }
+        }
     }
 
     private func expanded(_ project: String) -> Binding<Bool> {
@@ -120,7 +196,9 @@ private struct ContainersScreen: View {
 
     @ViewBuilder
     private func emptyState(_ layout: ContainerLayout) -> some View {
-        if !store.hasLoaded {
+        if let error = store.loadError, !store.hasLoaded {
+            LoadFailedView(what: "Containers", message: error) { await store.refresh() }
+        } else if !store.hasLoaded {
             ProgressView()
         } else if layout.isEmpty {
             if !store.query.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -165,6 +243,7 @@ private struct ContainersScreen: View {
             } label: {
                 Label("View Options", systemImage: "line.3.horizontal.decrease")
             }
+            .modifier(HeaderMenuStyle())
             .help("Sort and filter containers")
 
             Button { Task { await store.refresh() } } label: {

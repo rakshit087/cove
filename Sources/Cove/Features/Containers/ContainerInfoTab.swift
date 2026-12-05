@@ -24,18 +24,23 @@ struct ContainerInfoTab: View {
                 detail = try await docker.inspectContainer(id: container.id)
                 loadError = nil
             } catch is CancellationError {
-            } catch { loadError = error.localizedDescription }
+            } catch { loadError = error.friendlyMessage }
         }
     }
 
     private func form(_ d: ContainerDetail) -> some View {
         Form {
+            Section {
+                StatCards(containers: [container], docker: docker,
+                          statusText: container.isRunning ? container.status : container.state.capitalized)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+            }
             Section("General") {
                 LabeledContent("ID") {
                     HStack(spacing: 4) {
-                        Text(String(d.id.prefix(12))).font(.body.monospaced()).textSelection(.enabled)
-                        Button { Clipboard.copy(d.id) } label: { Image(systemName: "doc.on.doc") }
-                            .buttonStyle(.borderless).help("Copy full ID")
+                        Text(String(d.id.prefix(12))).font(Brand.Typography.code).textSelection(.enabled)
+                        CopyButton(value: d.id, help: "Copy full ID")
                     }
                 }
                 LabeledContent("Image") {
@@ -53,7 +58,7 @@ struct ContainerInfoTab: View {
                 }
                 if let cmd = Self.command(d) {
                     LabeledContent("Command") {
-                        Text(cmd).font(.body.monospaced()).lineLimit(2).truncationMode(.middle)
+                        Text(cmd).font(Brand.Typography.code).lineLimit(2).truncationMode(.middle)
                             .textSelection(.enabled).help(cmd)
                     }
                 }
@@ -65,7 +70,10 @@ struct ContainerInfoTab: View {
                     ForEach(ports, id: \.self) { p in
                         LabeledContent(Fmt.port(p)) {
                             if let pub = p.publicPort {
-                                Button("Open") { Browser.open(port: pub) }.buttonStyle(.link)
+                                Button("Open in Browser") { Browser.open(port: pub) }
+                                    .buttonStyle(.borderless)
+                                    .foregroundStyle(.tint)
+                                    .help("Open localhost:\(pub) in the browser")
                             }
                         }
                     }
@@ -77,7 +85,7 @@ struct ContainerInfoTab: View {
                 Section("Networks") {
                     ForEach(nets, id: \.key) { name, ep in
                         LabeledContent(name) {
-                            Text(ep.ipAddress.flatMap { $0.isEmpty ? nil : $0 } ?? "—").font(.body.monospaced()).textSelection(.enabled)
+                            Text(ep.ipAddress.flatMap { $0.isEmpty ? nil : $0 } ?? "—").font(Brand.Typography.code).textSelection(.enabled)
                         }
                     }
                 }
@@ -98,7 +106,7 @@ struct ContainerInfoTab: View {
             if let env = d.config?.env, !env.isEmpty {
                 Section {
                     DisclosureGroup("Environment (\(env.count))") {
-                        ForEach(env, id: \.self) { Text($0).font(.caption.monospaced()).textSelection(.enabled) }
+                        ForEach(env, id: \.self) { Text($0).font(Brand.Typography.codeSmall).textSelection(.enabled) }
                     }
                 }
             }

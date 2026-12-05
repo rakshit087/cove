@@ -14,9 +14,20 @@ struct ContainerDetailView: View {
     @Binding var tab: ContainerDetailTab
 
     var body: some View {
-        VStack(spacing: 0) {
-            tabBar
-            content
+        if let container {
+            VStack(spacing: 0) {
+                tabBar
+                content(container)
+            }
+        } else {
+            // Nothing to switch between yet, so no Info / Logs control.
+            ContentUnavailableView {
+                Label("No Container Selected", systemImage: "shippingbox")
+            } description: {
+                Text(store.containers.isEmpty ? "Containers you run will show their details and logs here."
+                                              : "Select a container to see its details and logs.")
+            }
+            .foregroundStyle(.secondary)
         }
     }
 
@@ -29,37 +40,23 @@ struct ContainerDetailView: View {
         .labelsHidden()
         .controlSize(.large)
         .fixedSize()
-        .disabled(container == nil)
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 8)
+        .padding(.vertical, Brand.Metrics.barPaddingV)
     }
 
-    @ViewBuilder
-    private var content: some View {
-        if let container {
-            VStack(spacing: 0) {
-                Divider()
-                header(container)
-                Divider()
-                Group {
-                    switch tab {
-                    case .info: ContainerInfoTab(container: container, docker: docker)
-                    case .logs: ContainerLogsTab(containerID: container.id, docker: docker)
-                    }
+    private func content(_ container: ContainerSummary) -> some View {
+        VStack(spacing: 0) {
+            Divider()
+            header(container)
+            Divider()
+            Group {
+                switch tab {
+                case .info: ContainerInfoTab(container: container, docker: docker)
+                case .logs: ContainerLogsTab(containerID: container.id, docker: docker)
                 }
-                // Fresh state (and cancelled log stream) when the selection changes.
-                .id(container.id)
             }
-        } else {
-            VStack(spacing: 6) {
-                Text("No Selection")
-                    .font(.title.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-                Text("Select a container to see its details and logs.")
-                    .font(.callout)
-                    .foregroundStyle(.tertiary)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // Fresh state (and cancelled log stream) when the selection changes.
+            .id(container.id)
         }
     }
 
@@ -93,7 +90,7 @@ struct ContainerDetailView: View {
             }
             .modifier(PanelControlStyle(size: .regular))
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
+        .padding(.horizontal, Brand.Metrics.detailPaddingH)
+        .padding(.vertical, Brand.Metrics.detailPaddingV)
     }
 }

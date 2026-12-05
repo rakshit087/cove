@@ -19,6 +19,8 @@ final class ContainersStore {
 
     private(set) var containers: [ContainerSummary] = []
     private(set) var hasLoaded = false
+    /// Why the first load failed; the list shows it with a Try Again button.
+    private(set) var loadError: String?
     /// Container ids with an action in flight.
     private(set) var busy: Set<String> = []
 
@@ -38,6 +40,11 @@ final class ContainersStore {
         ContainerListLogic.layout(containers, query: query, showStopped: showStopped, sort: sort)
     }
 
+    /// Selection ids for group rows start with this, so they never clash with container ids.
+    static let groupSelectionPrefix = "group:"
+    static func isGroupSelection(_ id: String) -> Bool { id.hasPrefix(groupSelectionPrefix) }
+    static func groupSelection(_ key: String) -> String { groupSelectionPrefix + key }
+
     func container(id: String?) -> ContainerSummary? {
         guard let id else { return nil }
         return containers.first { $0.id == id }
@@ -49,15 +56,15 @@ final class ContainersStore {
         do {
             containers = try await docker.listContainers(all: true)
             hasLoaded = true
-            if let s = selection, !containers.contains(where: { $0.id == s }) { selection = nil }
+            loadError = nil
+            if let s = selection, !Self.isGroupSelection(s), !containers.contains(where: { $0.id == s }) { selection = nil }
         } catch is CancellationError {
         } catch DockerError.socketUnavailable {
             // The VM is going away; the shell switches to its stopped state. No alert.
             hasLoaded = true
         } catch {
-            // Only the first load alerts; background refresh failures keep the last list.
-            if !hasLoaded { errorMessage = error.localizedDescription }
-            hasLoaded = true
+            // Only a failed first load is shown; background refresh failures keep the last list.
+            if !hasLoaded { loadError = error.friendlyMessage }
         }
     }
 
