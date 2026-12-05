@@ -16,6 +16,13 @@ struct StatCards: View {
     static let interval: Duration = .seconds(3)
 
     private var running: [ContainerSummary] { containers.filter(\.isRunning) }
+    /// One container: "of 256 MB" (its limit). A group: "used by 3", since the largest single
+    /// limit would read like a limit for the whole group.
+    private var memoryDetail: String? {
+        guard let sample else { return nil }
+        if containers.count > 1 { return "used by \(running.count)" }
+        return sample.memoryLimit > 0 ? "of \(Fmt.bytes(sample.memoryLimit))" : nil
+    }
     /// Restart polling when the set of containers or their states change.
     private var key: String { containers.map { $0.id + $0.state }.joined(separator: ",") }
 
@@ -27,7 +34,7 @@ struct StatCards: View {
                      value: sample.map { String(format: "%.1f%%", $0.cpuPercent) })
             StatCard(symbol: "memorychip", title: "Memory",
                      value: sample.map { Fmt.bytes($0.memoryUsed) },
-                     detail: sample.flatMap { $0.memoryLimit > 0 ? "of \(Fmt.bytes($0.memoryLimit))" : nil })
+                     detail: memoryDetail)
             StatCard(symbol: "internaldrive", title: "Disk",
                      value: size.map { Fmt.bytes($0.sizeRw) },
                      detail: size.map { "\(Fmt.bytes($0.sizeRootFs)) with image" })
