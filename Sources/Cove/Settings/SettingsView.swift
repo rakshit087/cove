@@ -5,7 +5,7 @@ struct SettingsView: View {
     var body: some View {
         TabView {
             GeneralSettingsView()
-                .frame(width: 500, height: 190)
+                .frame(width: 500, height: 210)
                 .tabItem { Label("General", systemImage: "gearshape") }
             ProfileSettingsView()
                 .frame(width: 500, height: 640)

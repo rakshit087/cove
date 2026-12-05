@@ -4,18 +4,28 @@ import CoveKit
 /// Main window: source-list sidebar plus the selected Docker screen (or a VM-state placeholder).
 struct ContentView: View {
     @Environment(AppModel.self) private var model
+    @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
 
     var body: some View {
         @Bindable var model = model
         NavigationSplitView {
-            List(selection: $model.selection) {
+            // No List selection: the system highlight ignores the app tint. Rows draw their own
+            // lime selection instead (⌘1–⌘4 and the arrow keys still switch screens).
+            List {
                 Section("Docker") {
                     ForEach(SidebarItem.allCases) { item in
-                        Label(item.title, systemImage: item.symbol).tag(item)
+                        SidebarRow(item: item, isSelected: (model.selection ?? .containers) == item) {
+                            model.selection = item
+                        }
                     }
                 }
             }
+            .focusable()
+            .focusEffectDisabled()
+            .onKeyPress(.downArrow) { moveSelection(1); return .handled }
+            .onKeyPress(.upArrow) { moveSelection(-1); return .handled }
             .listStyle(.sidebar)
+            .profilePager()
             .safeAreaInset(edge: .bottom, spacing: 0) { SidebarFooter() }
             .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 300)
         } detail: {
@@ -30,7 +40,17 @@ struct ContentView: View {
         } message: {
             Text(model.lastError ?? "")
         }
-        .confirmationDialog("Delete profile \u{201C}\(model.pendingDelete ?? "")\u{201D}?",
+        .sheet(isPresented: $model.showNewProfile) { NewProfileSheet() }
+        .sheet(isPresented: $model.showOnboarding) {
+            OnboardingView { hasCompletedOnboarding = true; model.showOnboarding = false }
+        }
+        // First launch: show the welcome cards once Colima has been checked. Someone who
+        // already has a profile skips them; they stay under Help › Welcome to Cove….
+        .onChange(of: model.vmState) { _, state in
+            guard !hasCompletedOnboarding, state != .unknown else { return }
+            if model.profiles.isEmpty { model.showOnboarding = true } else { hasCompletedOnboarding = true }
+        }
+        .confirmationDialog("Delete profile \u{201C}\(ColimaProfile.displayName(for: model.pendingDelete ?? ""))\u{201D}?",
                             isPresented: deletePresented, titleVisibility: .visible) {
             Button("Delete Profile", role: .destructive) { model.confirmDelete() }
             Button("Cancel", role: .cancel) {}
@@ -54,8 +74,20 @@ struct ContentView: View {
             .id(ObjectIdentifier(docker as AnyObject))
         } else {
             VMUnavailableView()
+                // Say why the screen is empty, in the same place the screens show their counts.
+                .navigationSubtitle(unavailableSubtitle)
                 .toolbar { VMToolbarItems() }
         }
+    }
+
+    private func moveSelection(_ step: Int) {
+        let all = SidebarItem.allCases
+        let i = all.firstIndex(of: model.selection ?? .containers) ?? 0
+        model.selection = all[max(0, min(all.count - 1, i + step))]
+    }
+
+    private var unavailableSubtitle: String {
+        model.vmState == .notInstalled ? model.vmState.label : "\(model.selectedProfileTitle) · \(model.vmState.label)"
     }
 
     private var errorPresented: Binding<Bool> {

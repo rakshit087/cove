@@ -2,6 +2,7 @@ import SwiftUI
 import ServiceManagement
 
 struct GeneralSettingsView: View {
+    @Environment(AppModel.self) private var model
     @AppStorage("showMenuBarIcon") private var showMenuBarIcon = true
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var loginError: String?
@@ -18,6 +19,12 @@ struct GeneralSettingsView: View {
                 }
                 Toggle("Show menu bar icon", isOn: $showMenuBarIcon)
                     .help("Show the Cove status icon in the menu bar")
+            }
+            Section {
+                LabeledContent("Welcome cards") {
+                    Button("Show Again") { model.showOnboarding = true }
+                }
+                .help("Open the welcome cards and Default profile setup in the main window")
             }
         }
         .formStyle(.grouped)
@@ -41,5 +48,5 @@ struct GeneralSettingsView: View {
 }
 
 #Preview {
-    GeneralSettingsView().frame(width: 480, height: 200)
+    GeneralSettingsView().environment(AppModel.preview()).frame(width: 480, height: 200)
 }
