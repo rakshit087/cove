@@ -18,6 +18,80 @@ enum Brand {
     /// "Running" status dot: brand lime, darkened in light mode so it shows on white.
     static let running = Color(nsColor: dynamic(light: 0x7E9F24, dark: 0xB6D446))
 
+    /// Selected sidebar row: Colima lime at about 20% as the fill, with `selectionText` for the
+    /// icon and title (lime in dark mode, deep olive in light mode, both above 4.5:1 on the fill).
+    static let selection = Color(nsColor: lime)
+    static let selectionText = Color(nsColor: dynamic(light: 0x4A6610, dark: 0xC6E25A))
+    /// Monochrome icons (row glyphs, status dots): white in dark mode, black in light mode.
+    static let icon = Color.primary
+    /// Neutral tile behind a monochrome glyph (container rows).
+    static let iconTile = Color.primary.opacity(0.12)
+
+    /// Text styles beyond the system ones. Use these instead of building fonts in place.
+    enum Typography {
+        /// IDs, paths, addresses, commands in rows and tables.
+        static let code = Font.body.monospaced()
+        /// Log lines, environment entries and other dense monospaced text.
+        static let codeSmall = Font.caption.monospaced()
+        /// Label above a text field in a sheet.
+        static let fieldLabel = Font.callout.weight(.medium)
+        /// Help or validation text under a field.
+        static let fieldNote = Font.caption
+    }
+
+    /// Spacing and size tokens shared by every screen. Use these instead of literal numbers.
+    enum Metrics {
+        /// Horizontal inset of bars, headers and footers above or below a list.
+        static let barPaddingH: CGFloat = 12
+        /// Vertical inset of those bars.
+        static let barPaddingV: CGFloat = 8
+        /// Gap between controls inside a bar.
+        static let barSpacing: CGFloat = 8
+        /// Square box every icon-only control's symbol is drawn in, so the capsules line up.
+        static let controlIcon: CGFloat = 16
+        /// Size of a large glass icon capsule (what `.glass` + `.large` draws), for controls
+        /// such as menus that cannot take the glass button style and draw their own capsule.
+        static let glassControl = CGSize(width: 44, height: 28)
+        /// Inner padding of a search or filter capsule.
+        static let fieldPaddingH: CGFloat = 10
+        static let fieldPaddingV: CGFloat = 6
+        /// Widest a search or filter field grows on wide windows.
+        static let searchMaxWidth: CGFloat = 360
+        /// Fixed slot for a leading status dot or badge icon in rows, so names line up.
+        static let leadingSlot: CGFloat = 14
+        /// Detail-pane header inset.
+        static let detailPaddingH: CGFloat = 16
+        static let detailPaddingV: CGFloat = 12
+        /// Sheets: outer padding, gap between sections, fixed widths.
+        static let sheetPadding: CGFloat = 20
+        static let sheetSpacing: CGFloat = 16
+        static let sheetWidth: CGFloat = 440
+        static let sheetWidthWide: CGFloat = 500
+        /// Corner radius of small boxes (code snippets, log panes).
+        static let cornerRadius: CGFloat = 8
+        /// Sidebar rows: height, inner padding, corner radius, and the fixed icon box and gap
+        /// so every title starts at the same x.
+        static let sidebarRowHeight: CGFloat = 28
+        static let sidebarRowPaddingH: CGFloat = 8
+        static let sidebarRowRadius: CGFloat = 6
+        static let sidebarIconSize: CGFloat = 13
+        static let sidebarIconBox: CGFloat = 18
+        static let sidebarIconGap: CGFloat = 8
+        /// Size of status dots.
+        static let dot: CGFloat = 8
+        /// Stat cards: smallest width before the grid wraps, gap, inner padding; and the widest
+        /// a scrolling detail pane's content grows.
+        static let statCardMinWidth: CGFloat = 132
+        static let statCardSpacing: CGFloat = 10
+        static let statCardPadding: CGFloat = 12
+        static let detailMaxWidth: CGFloat = 760
+        /// Welcome cards sheet.
+        static let onboardingSize = CGSize(width: 600, height: 500)
+        /// Diameter and stroke of the sidebar swipe ring that creates a profile.
+        static let swipeRing: CGFloat = 26
+        static let swipeRingLine: CGFloat = 3
+    }
+
     private static func dynamic(light: Int, dark: Int) -> NSColor {
         NSColor(name: nil) { appearance in
             let hex = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light

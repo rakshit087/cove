@@ -2,6 +2,15 @@ import Foundation
 
 /// Small shared formatters used by the UI.
 public enum Fmt {
+    /// "3 images", "1 image", "No images"; with `total` above `shown`, "2 of 4 images" (a filter is on).
+    public static func count(_ shown: Int, of total: Int? = nil, _ noun: String) -> String {
+        let total = total ?? shown
+        let plural = total == 1 ? noun : noun + "s"
+        if total == 0 { return "No \(noun)s" }
+        if shown < total { return "\(shown) of \(total) \(plural)" }
+        return "\(total) \(plural)"
+    }
+
     public static func bytes(_ n: Int64) -> String {
         ByteCountFormatter.string(fromByteCount: n, countStyle: .file)
     }
