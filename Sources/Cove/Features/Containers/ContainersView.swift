@@ -14,7 +14,6 @@ private struct ContainersScreen: View {
     @State private var store: ContainersStore
     @State private var tab: ContainerDetailTab = .info
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @AppStorage("containerListWidth") private var listWidth = ContainersScreen.defaultListWidth
     private let docker: any DockerAPI
 
     init(docker: any DockerAPI) {
@@ -25,18 +24,15 @@ private struct ContainersScreen: View {
     var body: some View {
         @Bindable var store = store
         let layout = store.layout
-        // List, a draggable divider, then the detail pane, which is always shown and takes the rest.
-        GeometryReader { geo in
-            let range = Self.listWidthRange(total: geo.size.width)
-            HStack(spacing: 0) {
-                containerList(layout)
-                    .overlay { emptyState(layout) }
-                    .listHeader(text: $store.query, prompt: "Search containers") { controls }
-                    .frame(width: min(max(listWidth, range.lowerBound), range.upperBound))
-                SplitDivider(width: $listWidth, range: range, defaultWidth: Self.defaultListWidth)
-                detail(layout)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
+        // Fixed-width list, a plain divider, then the detail pane, which takes the rest.
+        HStack(spacing: 0) {
+            containerList(layout)
+                .overlay { emptyState(layout) }
+                .listHeader(text: $store.query, prompt: "Search containers") { controls }
+                .frame(width: Brand.Metrics.containerListWidth)
+            Divider()
+            detail(layout)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
             .navigationTitle("Containers")
             .navigationSubtitle(subtitle)
@@ -147,14 +143,6 @@ private struct ContainersScreen: View {
         .onKeyPress(.upArrow) { move(-1, in: layout); return .handled }
     }
 
-    static let defaultListWidth: Double = 360
-    static let minListWidth: Double = 300
-    static let minDetailWidth: Double = 360
-
-    /// Widths the list may take in a pane `total` wide, leaving the detail pane its minimum.
-    static func listWidthRange(total: Double) -> ClosedRange<Double> {
-        minListWidth...max(minListWidth, total - minDetailWidth - 1)
-    }
 
     /// Collapse key for the standalone group; NUL keeps it apart from any compose project name.
     private static let standaloneKey = "\u{0}standalone"

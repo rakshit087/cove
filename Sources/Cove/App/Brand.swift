@@ -85,6 +85,8 @@ enum Brand {
         /// too so both kinds are the same height, with `listRowPaddingV` above and below.
         static let listRowContent: CGFloat = 36
         static let listRowPaddingV: CGFloat = 8
+        /// Fixed width of the Containers list beside its detail pane (not resizable).
+        static let containerListWidth: CGFloat = 360
         /// Size of status dots.
         static let dot: CGFloat = 8
         /// Stat cards: smallest width before the grid wraps, gap, inner padding; and the widest
