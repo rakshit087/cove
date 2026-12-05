@@ -39,7 +39,7 @@ public final class ColimaCLI: ColimaControlling, @unchecked Sendable {
     // MARK: Discovery
 
     /// First executable among `candidates`, then each `PATH` entry; nil if none.
-    static func discover(candidates: [String], path: String?) -> String? {
+    static func discover(candidates: [String], path: String?, name: String = "colima") -> String? {
         let fm = FileManager.default
         func ok(_ p: String) -> Bool {
             var isDir: ObjCBool = false
@@ -47,7 +47,7 @@ public final class ColimaCLI: ColimaControlling, @unchecked Sendable {
         }
         for c in candidates where ok(c) { return c }
         for dir in (path ?? ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":") {
-            let p = String(dir) + "/colima"
+            let p = String(dir) + "/" + name
             if ok(p) { return p }
         }
         return nil
@@ -144,5 +144,24 @@ public final class ColimaCLI: ColimaControlling, @unchecked Sendable {
     public func delete(profile: String) async throws {
         try await runChecked(["delete", profile, "--force"], timeout: Timeout.long)
     }
+    static func kubernetesArguments(_ action: String, profile: String) -> [String] {
+        ["kubernetes", action, "--profile", profile]
+    }
+
+    public func startKubernetes(profile: String) -> AsyncThrowingStream<String, Error> {
+        guard let bin = binaryPath() else {
+            return AsyncThrowingStream { $0.finish(throwing: ColimaError.binaryNotFound) }
+        }
+        let args = Self.kubernetesArguments("start", profile: profile)
+        let command = Self.commandString(args)
+        return ProcessRunner.stream(executable: bin, arguments: args, environment: childEnvironment()) { code, tail in
+            ColimaError.commandFailed(command: command, exitCode: code, stderr: tail)
+        }
+    }
+
+    public func stopKubernetes(profile: String) async throws {
+        try await runChecked(Self.kubernetesArguments("stop", profile: profile), timeout: Timeout.stop)
+    }
+
     public func dockerSocketPath(profile: String) -> String { "\(colimaHome)/\(profile)/docker.sock" }
 }

@@ -6,9 +6,12 @@ public final class MockColima: ColimaControlling, @unchecked Sendable {
     public private(set) var profiles: [ColimaProfile]
     public private(set) var calls: [String] = []
     public var installed: Bool
+    /// Profiles whose k3s cluster is running.
+    public private(set) var kubernetesProfiles: Set<String>
 
-    public init(profiles: [ColimaProfile] = MockColima.sampleProfiles, installed: Bool = true) {
-        self.profiles = profiles; self.installed = installed
+    public init(profiles: [ColimaProfile] = MockColima.sampleProfiles, installed: Bool = true,
+                kubernetesProfiles: Set<String> = []) {
+        self.profiles = profiles; self.installed = installed; self.kubernetesProfiles = kubernetesProfiles
     }
 
     private func record(_ c: String) { lock.lock(); calls.append(c); lock.unlock() }
@@ -27,11 +30,11 @@ public final class MockColima: ColimaControlling, @unchecked Sendable {
     }
 
     public func status(profile: String) async throws -> ColimaStatus {
-        lock.lock(); let p = profiles.first { $0.name == profile }; lock.unlock()
+        lock.lock(); let p = profiles.first { $0.name == profile }; let k8s = kubernetesProfiles.contains(profile); lock.unlock()
         guard let p, p.isRunning else { throw ColimaError.notRunning(profile: profile) }
         return ColimaStatus(displayName: p.name, driver: "macOS Virtualization.Framework", arch: p.arch, runtime: p.runtime,
                             mountType: "virtiofs", ipAddress: p.address, dockerSocket: "unix://" + dockerSocketPath(profile: profile),
-                            kubernetes: false, cpu: p.cpus, memory: p.memory, disk: p.disk)
+                            kubernetes: k8s, cpu: p.cpus, memory: p.memory, disk: p.disk)
     }
 
     public func start(profile: String, options: ColimaStartOptions) -> AsyncThrowingStream<String, Error> {
@@ -55,6 +58,26 @@ public final class MockColima: ColimaControlling, @unchecked Sendable {
     public func delete(profile: String) async throws {
         record("delete:\(profile)"); lock.lock(); profiles.removeAll { $0.name == profile }; lock.unlock()
     }
+    public func startKubernetes(profile: String) -> AsyncThrowingStream<String, Error> {
+        record("kubernetes-start:\(profile)")
+        return AsyncThrowingStream { c in
+            Task {
+                for line in ["INFO[0000] installing k3s", "INFO[0002] loading oci images ...",
+                             "INFO[0004] starting k3s ...", "INFO[0006] updating config ...", "INFO[0007] done"] {
+                    c.yield(line)
+                    try? await Task.sleep(nanoseconds: 150_000_000)
+                }
+                self.lock.withLock { _ = self.kubernetesProfiles.insert(profile) }
+                c.finish()
+            }
+        }
+    }
+
+    public func stopKubernetes(profile: String) async throws {
+        record("kubernetes-stop:\(profile)")
+        lock.withLock { _ = kubernetesProfiles.remove(profile) }
+    }
+
     public func dockerSocketPath(profile: String) -> String { NSHomeDirectory() + "/.colima/\(profile)/docker.sock" }
 }
 

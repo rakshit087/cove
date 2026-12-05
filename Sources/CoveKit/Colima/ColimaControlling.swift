@@ -33,6 +33,12 @@ public protocol ColimaControlling: AnyObject, Sendable {
     func stop(profile: String, force: Bool) async throws
     func restart(profile: String) async throws
     func delete(profile: String) async throws
+    /// `colima kubernetes start -p <profile>`: provisions and starts k3s inside the running VM,
+    /// without restarting it. Yields log lines. Colima does not save this in the profile's config,
+    /// so k3s stays off after the next VM start unless it is started with `--kubernetes`.
+    func startKubernetes(profile: String) -> AsyncThrowingStream<String, Error>
+    /// `colima kubernetes stop -p <profile>`: stops k3s, keeping the cluster's data.
+    func stopKubernetes(profile: String) async throws
     /// Expected docker socket path for a profile (`~/.colima/<profile>/docker.sock`), without asking colima.
     func dockerSocketPath(profile: String) -> String
 }
