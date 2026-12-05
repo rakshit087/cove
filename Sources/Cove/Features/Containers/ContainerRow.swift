@@ -32,7 +32,8 @@ struct ContainerRow: View {
             }
             actions
         }
-        .padding(.vertical, 8)
+        .frame(minHeight: Brand.Metrics.listRowContent)
+        .padding(.vertical, Brand.Metrics.listRowPaddingV)
         .contentShape(Rectangle())
         // Clicking the row bounces its glyph.
         .onChange(of: isSelected) { _, selected in if selected && !reduceMotion { bounce += 1 } }
@@ -87,23 +88,15 @@ struct ContainerGroupHeader: View {
 
     private var runningCount: Int { containers.filter(\.isRunning).count }
 
-    private func titleLine(count: String) -> some View {
-        HStack(spacing: 8) {
-            Text(title).font(.system(size: 15, weight: .semibold)).lineLimit(1).fixedSize()
-            Text(count).font(.callout).foregroundStyle(.secondary).lineLimit(1).fixedSize()
-        }
-    }
-
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: systemImage).font(.system(size: 22)).foregroundStyle(Brand.icon).frame(width: 30)
                 .symbolEffect(.bounce, value: bounce)
-            ViewThatFits(in: .horizontal) {
-                titleLine(count: "\(runningCount) of \(containers.count) running")
-                titleLine(count: "\(runningCount)/\(containers.count)")
-                Text(title).font(.system(size: 15, weight: .semibold)).lineLimit(1).truncationMode(.tail)
-            }
-            .help("\(title): \(runningCount) of \(containers.count) running")
+            // Name only; the running count is in the detail pane, the tooltip and for VoiceOver.
+            Text(title).font(.system(size: 15, weight: .semibold)).lineLimit(1).truncationMode(.tail)
+                .help("\(title): \(runningCount) of \(containers.count) running")
+                .accessibilityLabel(title)
+                .accessibilityValue("\(runningCount) of \(containers.count) running")
             Spacer()
             Menu {
                 Button("Start All", systemImage: "play.fill") { store.startAll(containers) }

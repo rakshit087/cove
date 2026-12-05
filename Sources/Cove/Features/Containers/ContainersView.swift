@@ -168,15 +168,17 @@ private struct ContainersScreen: View {
             Button { open.wrappedValue.toggle() } label: {
                 Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
                     .rotationEffect(.degrees(open.wrappedValue ? 90 : 0))
-                    .foregroundStyle(.secondary).frame(width: 14, height: 22)
+                    .foregroundStyle(.secondary).frame(width: 14, height: Brand.Metrics.listRowContent)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(open.wrappedValue ? "Collapse \(title)" : "Expand \(title)")
             ContainerGroupHeader(title: title, systemImage: systemImage, containers: containers, store: store)
         }
-        .padding(.top, 6)
-        .padding(.bottom, 2)
+        // Same height as a container row, content centred, equal space above and below,
+        // so the selection pill sits evenly around it.
+        .frame(minHeight: Brand.Metrics.listRowContent)
+        .padding(.vertical, Brand.Metrics.listRowPaddingV)
         .contentShape(Rectangle())
         // Selecting a group shows its containers and added-up stats on the right.
         .onTapGesture { store.selection = ContainersStore.groupSelection(key) }

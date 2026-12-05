@@ -77,6 +77,10 @@ enum Brand {
         static let sidebarIconSize: CGFloat = 13
         static let sidebarIconBox: CGFloat = 18
         static let sidebarIconGap: CGFloat = 8
+        /// Content height of a Containers list row (tile, or name over image); group rows use it
+        /// too so both kinds are the same height, with `listRowPaddingV` above and below.
+        static let listRowContent: CGFloat = 36
+        static let listRowPaddingV: CGFloat = 8
         /// Size of status dots.
         static let dot: CGFloat = 8
         /// Stat cards: smallest width before the grid wraps, gap, inner padding; and the widest
