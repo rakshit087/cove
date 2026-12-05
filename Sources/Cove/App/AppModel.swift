@@ -3,15 +3,18 @@ import CoveKit
 
 /// Sidebar destinations. Order here is sidebar order.
 enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
-    case containers, images, volumes, networks
+    case containers, images, volumes, networks, kubernetes
     var id: String { rawValue }
-    var title: String { rawValue.capitalized }
+    /// Items in the sidebar's Docker section.
+    static let docker: [SidebarItem] = [.containers, .images, .volumes, .networks]
+    var title: String { self == .kubernetes ? "Cluster" : rawValue.capitalized }
     var symbol: String {
         switch self {
         case .containers: "shippingbox"
         case .images: "square.stack.3d.up"
         case .volumes: "externaldrive"
         case .networks: "network"
+        case .kubernetes: "helm"
         }
     }
 }
@@ -27,6 +30,8 @@ final class AppModel {
     let colima: any ColimaControlling
     /// Builds a Docker client for a socket path. Swappable for previews/tests.
     let makeDocker: (String) -> any DockerAPI
+    /// Builds a Kubernetes client for a profile (its `colima[-profile]` kubectl context).
+    var makeKubernetes: (String) -> any KubernetesAPI = { KubectlClient(colimaProfile: $0) }
 
     var profiles: [ColimaProfile] = []
     var selectedProfile: String = "default" {
@@ -79,13 +84,19 @@ final class AppModel {
         } else {
             model = AppModel(colima: ColimaCLI(), makeDocker: { DockerClient(socketPath: $0) })
         }
+        // Dev aid: open on a given screen, e.g. COVE_SCREEN=kubernetes.
+        if let screen = env["COVE_SCREEN"], let item = SidebarItem(rawValue: screen) { model.selection = item }
         model.startPolling()
         return model
     }
 
     static func preview() -> AppModel {
         let mock = MockDocker()
-        let m = AppModel(colima: MockColima(), makeDocker: { _ in mock })
+        let kube = MockKubernetes()
+        // COVE_MOCK_K8S=off starts with Kubernetes off, to see the turn-on flow.
+        let k8sOn = ProcessInfo.processInfo.environment["COVE_MOCK_K8S"] != "off"
+        let m = AppModel(colima: MockColima(kubernetesProfiles: k8sOn ? ["default"] : []), makeDocker: { _ in mock })
+        m.makeKubernetes = { _ in kube }
         m.profiles = MockColima.sampleProfiles
         m.vmState = .running
         m.docker = mock

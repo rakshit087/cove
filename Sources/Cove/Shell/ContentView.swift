@@ -10,9 +10,13 @@ struct ContentView: View {
         NavigationSplitView {
             List(selection: $model.selection) {
                 Section("Docker") {
-                    ForEach(SidebarItem.allCases) { item in
+                    ForEach(SidebarItem.docker) { item in
                         Label(item.title, systemImage: item.symbol).tag(item)
                     }
+                }
+                Section("Kubernetes") {
+                    Label(SidebarItem.kubernetes.title, systemImage: SidebarItem.kubernetes.symbol)
+                        .tag(SidebarItem.kubernetes)
                 }
             }
             .listStyle(.sidebar)
@@ -48,6 +52,9 @@ struct ContentView: View {
                 case .images: ImagesView(docker: docker)
                 case .volumes: VolumesView(docker: docker)
                 case .networks: NetworksView(docker: docker)
+                case .kubernetes:
+                    KubernetesView(colima: model.colima, profile: model.selectedProfile,
+                                   kube: model.makeKubernetes(model.selectedProfile))
                 }
             }
             // Fresh screen state when the profile (and so the socket) changes.
