@@ -104,7 +104,7 @@ struct OnboardingView: View {
                     FeatureLine(symbol: "number", title: "⌘1 – ⌘4", text: "Switch screens.")
                     FeatureLine(symbol: "magnifyingglass", title: "⌘F", text: "Search the current list.")
                     FeatureLine(symbol: "play", title: "⌥⌘S  ·  ⌥⌘.", text: "Start or stop the VM.")
-                    FeatureLine(symbol: "hand.draw", title: "Two-finger swipe", text: "On the sidebar: switch profiles. Swipe right on the first one to make a new profile.")
+                    FeatureLine(symbol: "hand.draw", title: "Two-finger swipe", text: "On the sidebar: switch profiles. Swipe left past the last one to make a new profile.")
                 }
             }
         default:

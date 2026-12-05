@@ -4,53 +4,67 @@ import CoveKit
 
 /// Arc-style Spaces paging for Colima profiles. A two-finger horizontal swipe on the sidebar
 /// drags the content with the fingers, then snaps to the previous / next profile. At the first
-/// and last profile the content stretches a little and springs back.
+/// profile the content stretches a little and springs back.
 ///
-/// Swiping right on the first profile (where there is no previous one) shows a ring at the
-/// sidebar's right edge, level with the pointer, that fills with the swipe. Let go once it is full to open the New Profile sheet; let go early and it
-/// empties again.
+/// Swiping left past the last profile (fingers right to left) slides the sidebar away 1:1 and
+/// brings in a "New Profile" page from the right edge: a "+" tile that grows as you pull. Past
+/// the commit point the tile snaps to lime with a trackpad tick (and ticks again if you pull
+/// back). Letting go there slides the page in and opens the New Profile sheet; letting go
+/// earlier springs back. With Reduce Motion the page fades in over the sidebar instead.
 private struct ProfilePager: ViewModifier {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// 0…1: how full the new-profile ring is. Follows the fingers, not a timer.
-    @State private var ringProgress: Double = 0
-    /// The ring is full: letting go now opens the New Profile sheet.
-    @State private var ringArmed = false
-    /// Pointer height in the sidebar when the swipe began; the ring sits level with it.
-    @State private var ringY: CGFloat = 0
+    /// How far the swipe has pulled toward the New Profile page (points, 0 when not revealing).
+    @State private var pull: CGFloat = 0
+    /// Past the commit point: letting go opens the New Profile sheet.
+    @State private var armed = false
     @State private var offset: CGFloat = 0
     @State private var width: CGFloat = 220
     @State private var accumulated: CGFloat = 0
     @State private var monitor: Any?
     @State private var frameInWindow: CGRect = .zero
+    @State private var dragging = false
+    @State private var claimed = false
+
+    /// Pull needed to commit, as a share of the sidebar width.
+    private var commitDistance: CGFloat { max(width * 0.4, 80) }
+    private var progress: Double { Double(min(pull / commitDistance, 1)) }
 
     func body(content: Content) -> some View {
         content
             .offset(x: offset)
-            .opacity(1 - min(abs(offset) / max(width, 1), 1) * 0.5)
-            // After `offset`, so the ring is placed against the sidebar itself: at its right
-            // edge, level with the pointer, sliding in from the edge as the swipe goes on.
-            .overlay(alignment: .topTrailing) {
-                if ringProgress > 0 {
-                    let size = Brand.Metrics.swipeRing
-                    NewProfileRing(progress: ringProgress, animate: !reduceMotion)
-                        .padding(.trailing, 8)
-                        .offset(x: reduceMotion ? 0 : (1 - min(ringProgress * 2, 1)) * (size + 8),
-                                y: max(0, ringY - size / 2))
+            // Fade only while paging between profiles; the New Profile reveal slides, Arc-like.
+            .opacity(pull > 0 ? 1 : 1 - min(abs(offset) / max(width, 1), 1) * 0.5)
+            // The page fills the strip the content has uncovered at the right edge, so the tile
+            // stays centred in view as it slides in; with Reduce Motion it covers the sidebar.
+            .overlay(alignment: .trailing) {
+                if pull > 0 || armed {
+                    NewProfilePage(progress: progress, armed: armed, reduceMotion: reduceMotion)
+                        .frame(width: reduceMotion ? width : max(-offset, 0))
+                        .opacity(reduceMotion ? progress : 1)
                         .allowsHitTesting(false)
                 }
             }
+            .clipped()
             .background {
                 GeometryReader { geo in
                     Color.clear
-                        .onAppear { width = geo.size.width }
+                        .onAppear { width = geo.size.width; frameInWindow = geo.frame(in: .global); peekForScreenshots() }
                         .onChange(of: geo.size.width) { _, w in width = w }
                         .onChange(of: geo.frame(in: .global)) { _, f in frameInWindow = f }
-                        .onAppear { frameInWindow = geo.frame(in: .global) }
                 }
             }
             .onAppear(perform: install)
             .onDisappear(perform: uninstall)
+    }
+
+    /// Dev aid: COVE_PROFILE_PEEK=0.6 (or 1 for the committed state) holds the New Profile page
+    /// at that much of the commit distance, for screenshots.
+    private func peekForScreenshots() {
+        guard let v = ProcessInfo.processInfo.environment["COVE_PROFILE_PEEK"], let f = Double(v), f > 0 else { return }
+        pull = commitDistance * CGFloat(f)
+        armed = pull >= commitDistance
+        offset = reduceMotion ? 0 : -revealOffset(pull)
     }
 
     private func install() {
@@ -72,16 +86,12 @@ private struct ProfilePager: ViewModifier {
         let p = event.locationInWindow
         let h = window.contentView?.bounds.height ?? 0
         let point = CGPoint(x: p.x, y: h - p.y)
-        let inside = frameInWindow.contains(point)
 
         switch event.phase {
         case .began:
             accumulated = 0
-            ringY = point.y - frameInWindow.minY
-            dragging = inside
-        case .changed:
-            break
-        case .ended, .cancelled:
+            dragging = frameInWindow.contains(point)
+        case .changed, .ended, .cancelled:
             break
         default:
             // Momentum events: swallow while we own the gesture.
@@ -95,77 +105,70 @@ private struct ProfilePager: ViewModifier {
                 if abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) { claimed = true } else { return false }
             }
             accumulated += event.scrollingDeltaX
-            offset = reduceMotion ? 0 : rubberBand(accumulated)
-            updateRing()
+            track(accumulated)
             return true
         }
-        if event.phase == .ended || event.phase == .cancelled {
-            let wasClaimed = claimed
-            dragging = false; claimed = false
-            guard wasClaimed else { return false }
-            finish(translation: accumulated)
-            accumulated = 0
-            return true
-        }
-        return claimed
+        let wasClaimed = claimed
+        dragging = false; claimed = false
+        guard wasClaimed else { return false }
+        finish(translation: accumulated)
+        accumulated = 0
+        return true
     }
 
-    @State private var dragging = false
-    @State private var claimed = false
+    private var hasPrev: Bool { model.selectedProfileIndex > 0 }
+    private var hasNext: Bool { model.selectedProfileIndex < model.profileNames.count - 1 }
+    private var canCreateProfile: Bool { !hasNext && !model.vmState.isBusy && model.vmState != .notInstalled }
 
-    /// Pull toward a neighbour follows 1:1; pulling past the first / last profile is damped.
-    private func rubberBand(_ t: CGFloat) -> CGFloat {
-        // Swiping right (t > 0) reveals the previous profile; left (t < 0) the next.
-        let idx = model.selectedProfileIndex
-        let hasPrev = idx > 0, hasNext = idx < model.profileNames.count - 1
-        if (t > 0 && !hasPrev) || (t < 0 && !hasNext) {
-            let limit: CGFloat = 36
-            return (t < 0 ? -1 : 1) * limit * (1 - exp(-abs(t) / 120))
-        }
-        return t
-    }
-
-    /// Raw swipe distance that fills the ring.
-    private static let ringFillDistance: CGFloat = 180
-
-    private var canCreateProfile: Bool {
-        model.selectedProfileIndex == 0 && !model.vmState.isBusy && model.vmState != .notInstalled
-    }
-
-    private func updateRing() {
-        guard accumulated > 0, canCreateProfile else {
-            ringProgress = 0; ringArmed = false
+    /// Follows the fingers: toward a neighbour 1:1; left past the last profile reveals the New
+    /// Profile page; anything else stretches a little.
+    private func track(_ t: CGFloat) {
+        if t < 0 && !hasNext && canCreateProfile {
+            pull = -t
+            offset = reduceMotion ? 0 : -revealOffset(pull)
+            let nowArmed = pull >= commitDistance
+            if nowArmed != armed {
+                NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+                armed = nowArmed
+            }
             return
         }
-        ringProgress = min(Double(accumulated / Self.ringFillDistance), 1)
-        let full = ringProgress >= 1
-        if full && !ringArmed {
-            NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+        pull = 0; armed = false
+        if reduceMotion { offset = 0; return }
+        if (t > 0 && !hasPrev) || (t < 0 && !hasNext) {
+            let limit: CGFloat = 36
+            offset = (t < 0 ? -1 : 1) * limit * (1 - exp(-abs(t) / 120))
+        } else {
+            offset = t
         }
-        ringArmed = full
     }
 
-    private func resetRing() {
-        ringArmed = false
-        if reduceMotion { ringProgress = 0 } else {
-            withAnimation(.easeOut(duration: 0.25)) { ringProgress = 0 }
+    /// 1:1 up to the full sidebar width, damped beyond it.
+    private func revealOffset(_ r: CGFloat) -> CGFloat {
+        r <= width ? r : width + 40 * (1 - exp(-(r - width) / 120))
+    }
+
+    private func springBack() {
+        withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.35, dampingFraction: 0.8)) {
+            offset = 0; pull = 0; armed = false
         }
     }
 
     private func finish(translation t: CGFloat) {
-        if ringArmed {
-            resetRing()
-            withAnimation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.75)) { offset = 0 }
-            model.showNewProfile = true
+        if armed {
+            // Slide the page fully in, then open the sheet and put the sidebar back underneath it.
+            let land = {
+                model.showNewProfile = true
+                offset = 0; pull = 0; armed = false
+            }
+            if reduceMotion { land(); return }
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.9)) { offset = -width } completion: { land() }
             return
         }
-        resetRing()
+        if pull > 0 { springBack(); return }
         let threshold = width * 0.28
         let step = t > threshold ? -1 : (t < -threshold ? 1 : 0)
-        guard step != 0, model.selectAdjacentProfile(step) else {
-            withAnimation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.75)) { offset = 0 }
-            return
-        }
+        guard step != 0, model.selectAdjacentProfile(step) else { springBack(); return }
         if reduceMotion { offset = 0; return }
         // Slide the old content off, drop the new one in from the opposite side.
         let out: CGFloat = step > 0 ? -width : width
@@ -181,31 +184,45 @@ extension View {
     func profilePager() -> some View { modifier(ProfilePager()) }
 }
 
-/// Progress ring shown while swiping right on the first profile. A plus while filling,
-/// a checkmark when full.
-struct NewProfileRing: View {
+/// The page that slides in from the right when swiping past the last profile: a "+" tile that
+/// grows with the pull and turns lime once letting go would open the New Profile sheet.
+struct NewProfilePage: View {
     let progress: Double
-    var animate = true
+    let armed: Bool
+    var reduceMotion = false
 
     var body: some View {
-        let full = progress >= 1
-        ZStack {
-            Circle().stroke(.quaternary, lineWidth: Brand.Metrics.swipeRingLine)
-            Circle()
-                .trim(from: 0, to: progress)
-                .stroke(Brand.running, style: StrokeStyle(lineWidth: Brand.Metrics.swipeRingLine, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-            Image(systemName: full ? "checkmark" : "plus")
-                .font(.system(size: 11, weight: .bold))
-                .foregroundStyle(full ? AnyShapeStyle(Brand.running) : AnyShapeStyle(.secondary))
-                .contentTransition(.symbolEffect(.replace))
+        let tile = Brand.Metrics.newProfileTile
+        VStack(spacing: 10) {
+            Image(systemName: "plus")
+                .font(.system(size: tile * 0.42, weight: .semibold))
+                .foregroundStyle(armed ? AnyShapeStyle(Brand.selectionText) : AnyShapeStyle(.secondary))
+                .frame(width: tile, height: tile)
+                .background(RoundedRectangle(cornerRadius: tile * 0.28, style: .continuous)
+                    .fill(armed ? AnyShapeStyle(Brand.selection.opacity(0.22)) : AnyShapeStyle(Brand.iconTile)))
+                .overlay(RoundedRectangle(cornerRadius: tile * 0.28, style: .continuous)
+                    .strokeBorder(Brand.selection.opacity(armed ? 0.8 : 0), lineWidth: 1.5))
+                .scaleEffect(armed || reduceMotion ? 1 : 0.6 + 0.3 * progress)
+                .opacity(armed ? 1 : 0.35 + 0.65 * progress)
+            // The label shows once the revealed strip is wide enough for it; until then an
+            // empty slot of the same height keeps the tile from jumping.
+            ViewThatFits(in: .horizontal) {
+                label
+                label.hidden().frame(width: 0)
+            }
         }
-        .frame(width: Brand.Metrics.swipeRing, height: Brand.Metrics.swipeRing)
-        // Grows in over the first part of the swipe.
-        .scaleEffect(animate ? 0.6 + 0.4 * min(progress * 3, 1) : 1)
-        .opacity(min(progress * 4, 1))
-        .animation(animate ? .snappy(duration: 0.2) : nil, value: full)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(reduceMotion ? AnyShapeStyle(.background) : AnyShapeStyle(.clear))
+        .animation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.6), value: armed)
         .accessibilityHidden(true)
+    }
+
+    private var label: some View {
+        Text("New Profile")
+            .font(.callout.weight(armed ? .semibold : .regular))
+            .foregroundStyle(armed ? AnyShapeStyle(Brand.selectionText) : AnyShapeStyle(.secondary))
+            .opacity(min(progress * 1.5, 1))
+            .lineLimit(1).fixedSize()
     }
 }
 

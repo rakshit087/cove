@@ -97,9 +97,8 @@ enum Brand {
         static let detailMaxWidth: CGFloat = 760
         /// Welcome cards sheet.
         static let onboardingSize = CGSize(width: 600, height: 500)
-        /// Diameter and stroke of the sidebar swipe ring that creates a profile.
-        static let swipeRing: CGFloat = 26
-        static let swipeRingLine: CGFloat = 3
+        /// "+" tile on the New Profile page revealed by swiping past the last profile.
+        static let newProfileTile: CGFloat = 52
     }
 
     private static func dynamic(light: Int, dark: Int) -> NSColor {
