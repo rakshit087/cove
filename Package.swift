@@ -16,6 +16,8 @@ let package = Package(
                           linkerSettings: [.unsafeFlags(["-Xlinker", "-platform_version", "-Xlinker", "macos",
                                                          "-Xlinker", "14.0", "-Xlinker", "26.0"])]),
         .testTarget(name: "CoveKitTests", dependencies: ["CoveKit"]),
+        // App-level logic (AppModel) against the in-memory mocks.
+        .testTarget(name: "CoveAppTests", dependencies: ["Cove", "CoveKit"]),
         // Runs against a real Docker socket. Set COVE_DOCKER_SOCKET to enable.
         .testTarget(name: "CoveIntegrationTests", dependencies: ["CoveKit"]),
     ],
