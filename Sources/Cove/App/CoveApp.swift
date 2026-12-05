@@ -88,7 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
         default: break
         }
-        // A bundled app gets its icon from AppIcon.icns; unbundled, draw it.
+        // A bundled app gets its icon from Assets.car (or Cove.icns); unbundled, draw it.
         if Bundle.main.bundleURL.pathExtension != "app" {
             NSApp.applicationIconImage = AppIconArt.image(size: 512)
         }

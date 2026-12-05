@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Render Cove's app icon (drawn in Sources/Cove/App/Brand.swift) to an .icns file.
+# Render Cove's flat app icon (drawn in Sources/Cove/App/Brand.swift) to an .icns file.
+# bundle.sh uses this only when Xcode's actool is missing; normally the icon comes from
+# Resources/Icon/Cove.icon, which also has the Dark, Clear and Tinted looks.
 # Usage: scripts/make-icon.sh <out.icns>
 set -euo pipefail
 cd "$(dirname "$0")/.."
