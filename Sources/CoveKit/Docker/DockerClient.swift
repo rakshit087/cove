@@ -141,6 +141,14 @@ public final class DockerClient: DockerAPI, @unchecked Sendable {
         try await get("/containers/\(Self.encodePath(id))/json", as: ContainerDetail.self)
     }
 
+    public func stats(id: String) async throws -> ContainerStats {
+        try await get("/containers/\(Self.encodePath(id))/stats", query: [("stream", "false")], as: ContainerStats.self)
+    }
+
+    public func containerSize(id: String) async throws -> ContainerSize {
+        try await get("/containers/\(Self.encodePath(id))/json", query: [("size", "1")], as: ContainerSize.self)
+    }
+
     public func startContainer(id: String) async throws {
         try await send("POST", "/containers/\(Self.encodePath(id))/start", allow: [304])
     }

@@ -33,6 +33,26 @@ public final class MockDocker: DockerAPI, @unchecked Sendable {
         return all ? containers : containers.filter(\.isRunning)
     }
 
+    /// Steady made-up numbers for running containers, derived from the id so they differ per row.
+    public func stats(id: String) async throws -> ContainerStats {
+        lock.lock(); let c = containers.first { $0.id == id }; lock.unlock()
+        guard let c else { throw DockerError.http(status: 404, message: "No such container: \(id)") }
+        guard c.isRunning else { throw DockerError.http(status: 409, message: "Container \(id) is not running") }
+        let seed = UInt64(abs(id.hashValue % 1000))
+        return ContainerStats(
+            cpuStats: .init(total: 2_000_000_000 + seed * 3_000_000, system: 100_000_000_000, onlineCPUs: 4),
+            precpuStats: .init(total: 2_000_000_000, system: 99_000_000_000, onlineCPUs: 4),
+            memoryStats: .init(usage: (40 + seed % 200) << 20, limit: 8 << 30, stats: ["inactive_file": 4 << 20]),
+            networks: ["eth0": .init(rxBytes: (seed + 1) * 120_000, txBytes: (seed + 1) * 45_000)])
+    }
+
+    public func containerSize(id: String) async throws -> ContainerSize {
+        lock.lock(); let c = containers.first { $0.id == id }; lock.unlock()
+        guard c != nil else { throw DockerError.http(status: 404, message: "No such container: \(id)") }
+        let seed = Int64(abs(id.hashValue % 100))
+        return ContainerSize(sizeRw: (2 + seed) << 20, sizeRootFs: (80 + seed) << 20)
+    }
+
     public func inspectContainer(id: String) async throws -> ContainerDetail {
         lock.lock(); let c = containers.first { $0.id == id }; lock.unlock()
         guard let c else { throw DockerError.http(status: 404, message: "No such container: \(id)") }

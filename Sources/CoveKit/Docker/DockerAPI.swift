@@ -24,6 +24,10 @@ public protocol DockerAPI: AnyObject, Sendable {
     // Containers
     func listContainers(all: Bool) async throws -> [ContainerSummary]
     func inspectContainer(id: String) async throws -> ContainerDetail
+    /// One stats reading (`stream=false`; the engine waits about a second to fill the CPU delta).
+    func stats(id: String) async throws -> ContainerStats
+    /// Writable-layer and total size (`inspect ?size=1`; slower than a plain inspect).
+    func containerSize(id: String) async throws -> ContainerSize
     func startContainer(id: String) async throws
     func stopContainer(id: String) async throws
     func restartContainer(id: String) async throws
