@@ -18,7 +18,7 @@ struct AdvancedSettingsView: View {
             Section("Colima") {
                 LabeledContent("Binary") {
                     Text(binary ?? "Not found")
-                        .font(.system(.body, design: .monospaced))
+                        .font(Brand.Typography.code)
                         .foregroundStyle(binary == nil ? .secondary : .primary)
                         .textSelection(.enabled)
                         .lineLimit(1)
@@ -26,7 +26,7 @@ struct AdvancedSettingsView: View {
                 }
                 LabeledContent("COLIMA_HOME") {
                     Text(colimaHomeEnv ?? "Not set (using ~/.colima)")
-                        .font(.system(.body, design: .monospaced))
+                        .font(Brand.Typography.code)
                         .foregroundStyle(colimaHomeEnv == nil ? .secondary : .primary)
                         .textSelection(.enabled)
                         .lineLimit(1)
@@ -34,7 +34,7 @@ struct AdvancedSettingsView: View {
                 }
             }
             Section {
-                Button("Open ~/.colima in Finder") {
+                Button("Show Colima Folder in Finder") {
                     NSWorkspace.shared.open(colimaDir)
                 }
                 .disabled(!FileManager.default.fileExists(atPath: colimaDir.path))

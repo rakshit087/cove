@@ -75,13 +75,13 @@ struct PullImageSheet: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: Brand.Metrics.sheetSpacing) {
             SheetHeader(title: "Pull Image",
                         subtitle: "Download an image from Docker Hub or another registry.",
                         systemImage: "arrow.down.circle")
 
             VStack(alignment: .leading, spacing: 6) {
-                Text("Image").font(.callout.weight(.medium))
+                Text("Image").font(Brand.Typography.fieldLabel)
                 TextField("Image", text: $store.reference, prompt: Text("nginx:latest"))
                     .labelsHidden()
                     .textFieldStyle(.roundedBorder)
@@ -111,19 +111,19 @@ struct PullImageSheet: View {
                 if store.isPulling { ProgressView().controlSize(.small) }
                 Spacer()
                 if store.isPulling {
-                    Button("Cancel", role: .cancel) { store.cancel() }.keyboardShortcut(.cancelAction)
+                    Button("Cancel", role: .cancel) { store.cancel() }.keyboardShortcut(.cancelAction).modifier(SecondarySheetButton())
                 } else if store.isFinished {
                     Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
                 } else {
-                    Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                    Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction).modifier(SecondarySheetButton())
                     Button("Pull") { store.start(onFinish: onFinish) }
                         .keyboardShortcut(.defaultAction).disabled(!store.isValid)
                 }
             }
             .controlSize(.large)
         }
-        .padding(20)
-        .frame(width: 480)
+        .padding(Brand.Metrics.sheetPadding)
+        .frame(width: Brand.Metrics.sheetWidthWide)
         .onDisappear { store.cancel() }
     }
 
@@ -134,7 +134,7 @@ struct PullImageSheet: View {
             }
             ForEach(store.layers) { layer in
                 HStack {
-                    Text(layer.id).font(.system(.callout, design: .monospaced))
+                    Text(layer.id).font(.callout.monospaced())
                     Spacer()
                     Text(layer.progress.map { "\(layer.status)  \($0)" } ?? layer.status)
                         .font(.callout).foregroundStyle(.secondary).lineLimit(1)
