@@ -30,13 +30,9 @@ struct ContainerInfoTab: View {
 
     private func form(_ d: ContainerDetail) -> some View {
         Form {
+            // The cards go in the first section's header, which has no grouped box, so they
+            // stand on their own like in the group pane and line up with the sections below.
             Section {
-                StatCards(containers: [container], docker: docker,
-                          statusText: container.isRunning ? container.status : container.state.capitalized)
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-            }
-            Section("General") {
                 LabeledContent("ID") {
                     HStack(spacing: 4) {
                         Text(String(d.id.prefix(12))).font(Brand.Typography.code).textSelection(.enabled)
@@ -61,6 +57,13 @@ struct ContainerInfoTab: View {
                         Text(cmd).font(Brand.Typography.code).lineLimit(2).truncationMode(.middle)
                             .textSelection(.enabled).help(cmd)
                     }
+                }
+            } header: {
+                VStack(alignment: .leading, spacing: Brand.Metrics.sheetSpacing) {
+                    StatCards(containers: [container], docker: docker,
+                              statusText: container.isRunning ? container.status : container.state.capitalized)
+                        .textCase(nil)
+                    Text("General")
                 }
             }
 

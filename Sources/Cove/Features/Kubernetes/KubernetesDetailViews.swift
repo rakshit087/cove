@@ -11,29 +11,6 @@ private struct CardGrid<Content: View>: View {
     }
 }
 
-/// Icon tile, name and subtitle, with the object's actions on the right.
-private struct DetailHeader<Icon: View, Actions: View>: View {
-    let title: String
-    let subtitle: String
-    @ViewBuilder let icon: Icon
-    @ViewBuilder let actions: Actions
-
-    var body: some View {
-        HStack(spacing: 10) {
-            icon
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.headline).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
-                Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            }
-            Spacer(minLength: 8)
-            HStack(spacing: 2) { actions }
-                .modifier(PanelControlStyle(size: .regular))
-        }
-        .padding(.horizontal, Brand.Metrics.detailPaddingH)
-        .padding(.vertical, Brand.Metrics.detailPaddingV)
-    }
-}
-
 /// A pod as a compact line: status dot, name, status. Used in deployment and service details.
 private struct PodLine: View {
     let pod: K8sPod

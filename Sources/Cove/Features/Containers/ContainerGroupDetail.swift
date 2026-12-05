@@ -39,31 +39,21 @@ struct ContainerGroupDetail: View {
     }
 
     private var header: some View {
-        HStack(spacing: 10) {
+        DetailHeader(title: title, subtitle: "\(runningCount) of \(containers.count) running") {
             Image(systemName: systemImage).font(.system(size: 18)).foregroundStyle(Brand.icon)
-                .frame(width: Brand.Metrics.controlIcon + 6)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.headline).lineLimit(1)
-                Text("\(runningCount) of \(containers.count) running").font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 8)
-            HStack(spacing: 2) {
-                Button { store.startAll(containers) } label: { Label("Start All", systemImage: "play.fill") }
-                    .disabled(runningCount == containers.count)
-                    .help("Start every container in \(title)")
-                Button { store.stopAll(containers) } label: { Label("Stop All", systemImage: "stop.fill") }
-                    .disabled(runningCount == 0)
-                    .help("Stop every container in \(title)")
-                Button { store.restartAll(containers) } label: { Label("Restart All", systemImage: "arrow.clockwise") }
-                    .disabled(runningCount == 0)
-                    .help("Restart every container in \(title)")
-                Button { store.confirmDelete(containers) } label: { Label("Delete All…", systemImage: "trash") }
-                    .help("Delete every container in \(title)…")
-            }
-            .modifier(PanelControlStyle(size: .regular))
+        } actions: {
+            Button { store.startAll(containers) } label: { Label("Start All", systemImage: "play.fill") }
+                .disabled(runningCount == containers.count)
+                .help("Start every container in \(title)")
+            Button { store.stopAll(containers) } label: { Label("Stop All", systemImage: "stop.fill") }
+                .disabled(runningCount == 0)
+                .help("Stop every container in \(title)")
+            Button { store.restartAll(containers) } label: { Label("Restart All", systemImage: "arrow.clockwise") }
+                .disabled(runningCount == 0)
+                .help("Restart every container in \(title)")
+            Button { store.confirmDelete(containers) } label: { Label("Delete All…", systemImage: "trash") }
+                .help("Delete every container in \(title)…")
         }
-        .padding(.horizontal, Brand.Metrics.detailPaddingH)
-        .padding(.vertical, Brand.Metrics.detailPaddingV)
     }
 }
 

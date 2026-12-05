@@ -20,7 +20,8 @@ struct StatCards: View {
     private var key: String { containers.map { $0.id + $0.state }.joined(separator: ",") }
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: Brand.Metrics.statCardMinWidth), spacing: Brand.Metrics.statCardSpacing)],
+        // One row of five equal cards in both panes; values shrink a little before they truncate.
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 60), spacing: Brand.Metrics.statCardSpacing), count: 5),
                   spacing: Brand.Metrics.statCardSpacing) {
             StatCard(symbol: "cpu", title: "CPU",
                      value: sample.map { String(format: "%.1f%%", $0.cpuPercent) })

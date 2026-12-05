@@ -6,7 +6,8 @@ enum ContainerDetailTab: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
-/// Detail pane for the selected container. The Info / Logs switch lives in the window toolbar.
+/// Detail pane for the selected container: the same header bar as a group's pane, then the
+/// Info / Logs switch, then that tab.
 struct ContainerDetailView: View {
     let container: ContainerSummary?
     let docker: any DockerAPI
@@ -15,10 +16,7 @@ struct ContainerDetailView: View {
 
     var body: some View {
         if let container {
-            VStack(spacing: 0) {
-                tabBar
-                content(container)
-            }
+            content(container)
         } else {
             // Nothing to switch between yet, so no Info / Logs control.
             ContentUnavailableView {
@@ -31,17 +29,17 @@ struct ContainerDetailView: View {
         }
     }
 
-    /// Info / Logs, centred over the pane on the same line as the list's search bar.
+    /// Info / Logs, centred under the header, with the group pane's gap above it.
     private var tabBar: some View {
         Picker("View", selection: $tab) {
             ForEach(ContainerDetailTab.allCases) { Text($0.rawValue).tag($0) }
         }
         .pickerStyle(.segmented)
         .labelsHidden()
-        .controlSize(.large)
         .fixedSize()
         .frame(maxWidth: .infinity)
-        .padding(.vertical, Brand.Metrics.barPaddingV)
+        .padding(.top, Brand.Metrics.detailPaddingH)
+        .padding(.bottom, Brand.Metrics.barPaddingV)
     }
 
     private func content(_ container: ContainerSummary) -> some View {
@@ -49,6 +47,7 @@ struct ContainerDetailView: View {
             Divider()
             header(container)
             Divider()
+            tabBar
             Group {
                 switch tab {
                 case .info: ContainerInfoTab(container: container, docker: docker)
@@ -60,37 +59,32 @@ struct ContainerDetailView: View {
         }
     }
 
-    /// Name, image and status, with the container's main actions.
+    /// Tile, name and status, with Start, Stop, Restart and Delete (and Open in Browser when
+    /// a port is published), like the group pane's header.
     private func header(_ c: ContainerSummary) -> some View {
-        HStack(alignment: .center, spacing: 10) {
-            StatusDot(state: c.state)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(c.displayName).font(.headline).lineLimit(1)
-                Text(c.status).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            }
-            Spacer(minLength: 8)
-            HStack(spacing: 2) {
-                if store.busy.contains(c.id) {
-                    ProgressView().controlSize(.small).frame(width: 24, height: 20)
-                } else {
-                    Button { store.toggle(c) } label: {
-                        Label(c.isRunning ? "Stop" : "Start", systemImage: c.isRunning ? "stop.fill" : "play.fill")
-                    }
-                    .help(c.isRunning ? "Stop the container" : "Start the container")
-                    Button { store.run(.restart, [c.id]) } label: {
-                        Label("Restart", systemImage: "arrow.clockwise")
-                    }
+        DetailHeader(title: c.displayName, subtitle: c.status) {
+            ContainerIconTile(image: c.image, state: c.state, size: 32)
+        } actions: {
+            if store.busy.contains(c.id) {
+                ProgressView().controlSize(.small).frame(width: 24, height: 20)
+            } else {
+                Button { store.run(.start, [c.id]) } label: { Label("Start", systemImage: "play.fill") }
+                    .disabled(c.isRunning)
+                    .help("Start \(c.displayName)")
+                Button { store.run(.stop, [c.id]) } label: { Label("Stop", systemImage: "stop.fill") }
                     .disabled(!c.isRunning)
-                    .help("Restart the container")
-                }
-                if let port = c.firstPublishedPort {
-                    Button { Browser.open(port: port) } label: { Label("Open in Browser", systemImage: "safari") }
-                        .help("Open localhost:\(port) in the browser")
-                }
+                    .help("Stop \(c.displayName)")
+                Button { store.run(.restart, [c.id]) } label: { Label("Restart", systemImage: "arrow.clockwise") }
+                    .disabled(!c.isRunning)
+                    .help("Restart \(c.displayName)")
             }
-            .modifier(PanelControlStyle(size: .regular))
+            if let port = c.firstPublishedPort {
+                Button { Browser.open(port: port) } label: { Label("Open in Browser", systemImage: "safari") }
+                    .help("Open localhost:\(port) in the browser")
+            }
+            Button { store.confirmDelete([c]) } label: { Label("Delete…", systemImage: "trash") }
+                .disabled(store.busy.contains(c.id))
+                .help("Delete \(c.displayName)…")
         }
-        .padding(.horizontal, Brand.Metrics.detailPaddingH)
-        .padding(.vertical, Brand.Metrics.detailPaddingV)
     }
 }
