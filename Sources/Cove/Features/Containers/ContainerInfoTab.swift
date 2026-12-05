@@ -28,6 +28,14 @@ struct ContainerInfoTab: View {
         }
     }
 
+    /// "Up 7 minutes (healthy)" → ("Up 7 minutes", "healthy"), so the card value fits on one line.
+    static func splitStatus(_ s: String) -> (main: String, health: String?) {
+        guard let open = s.lastIndex(of: "("), s.hasSuffix(")") else { return (s, nil) }
+        let main = s[..<open].trimmingCharacters(in: .whitespaces)
+        let health = s[s.index(after: open)..<s.index(before: s.endIndex)]
+        return main.isEmpty ? (s, nil) : (main, String(health))
+    }
+
     private func form(_ d: ContainerDetail) -> some View {
         Form {
             // The cards go in the first section's header, which has no grouped box, so they
@@ -60,8 +68,9 @@ struct ContainerInfoTab: View {
                 }
             } header: {
                 VStack(alignment: .leading, spacing: Brand.Metrics.sheetSpacing) {
+                    let status = Self.splitStatus(container.isRunning ? container.status : container.state.capitalized)
                     StatCards(containers: [container], docker: docker,
-                              statusText: container.isRunning ? container.status : container.state.capitalized)
+                              statusText: status.main, statusDetail: status.health)
                         .textCase(nil)
                     Text("General")
                 }

@@ -9,6 +9,8 @@ struct StatCards: View {
     let docker: any DockerAPI
     /// Status card text: "Up 2 hours" for one container, "1 of 3 running" for a group.
     let statusText: String
+    /// Small line under the status, e.g. "healthy".
+    var statusDetail: String? = nil
 
     @State private var sample: StatsSample?
     @State private var size: ContainerSize?
@@ -42,7 +44,7 @@ struct StatCards: View {
                      value: sample.map { "↓ \(Fmt.bytes($0.networkRx))" },
                      detail: sample.map { "↑ \(Fmt.bytes($0.networkTx))" })
             StatCard(symbol: "clock", title: containers.count == 1 ? "Status" : "Containers",
-                     value: statusText)
+                     value: statusText, detail: statusDetail)
         }
         .task(id: key) { await poll() }
     }
