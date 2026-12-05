@@ -46,6 +46,7 @@ struct ContentView: View {
             Text(model.lastError ?? "")
         }
         .sheet(isPresented: $model.showNewProfile) { NewProfileSheet() }
+        .sheet(isPresented: $model.showEditProfile) { EditProfileSheet() }
         .sheet(isPresented: $model.showOnboarding) {
             OnboardingView { hasCompletedOnboarding = true; model.showOnboarding = false }
         }

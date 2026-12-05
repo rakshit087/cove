@@ -23,6 +23,8 @@ struct ProfilePicker: View {
             .pickerStyle(.inline)
             .labelsHidden()
             Divider()
+            Button { model.showEditProfile = true } label: { Label("Edit Profile…", systemImage: "slider.horizontal.3") }
+                .disabled(!model.canEditProfile)
             Button { model.showNewProfile = true } label: { Label("New Profile…", systemImage: "plus") }
         } label: {
             HStack(spacing: 6) {

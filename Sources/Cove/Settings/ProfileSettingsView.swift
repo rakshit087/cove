@@ -17,6 +17,10 @@ struct ProfileSettingsView: View {
                         Text(model.vmState.label)
                     }
                 }
+                LabeledContent("Settings") {
+                    Button("Edit Profile…") { model.showEditProfile = true }
+                        .disabled(!model.canEditProfile)
+                }
             }
             if let status {
                 Section("Virtual Machine") {

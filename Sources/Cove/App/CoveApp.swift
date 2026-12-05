@@ -43,6 +43,9 @@ struct CoveApp: App {
                 Button("New Profile…") { model.showNewProfile = true }
                     .keyboardShortcut("n", modifiers: [.command, .shift])
                     .disabled(model.vmState.isBusy || model.vmState == .notInstalled)
+                Button("Edit Profile…") { model.showEditProfile = true }
+                    .keyboardShortcut(",", modifiers: [.command, .option])
+                    .disabled(!model.canEditProfile)
                 Divider()
                 Button("Start") { model.start() }
                     .keyboardShortcut("s", modifiers: [.command, .option])
