@@ -13,6 +13,7 @@ struct ContainersView: View {
 private struct ContainersScreen: View {
     @State private var store: ContainersStore
     @State private var tab: ContainerDetailTab = .info
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("containerListWidth") private var listWidth = ContainersScreen.defaultListWidth
     private let docker: any DockerAPI
 
@@ -175,7 +176,12 @@ private struct ContainersScreen: View {
                               containers: [ContainerSummary]) -> some View {
         let open = expanded(key)
         HStack(spacing: 6) {
-            Button { open.wrappedValue.toggle() } label: {
+            Button {
+                // Rows slide and fade in or out and the chevron turns; a plain fade with Reduce Motion.
+                withAnimation(reduceMotion ? .easeInOut(duration: 0.12) : .smooth(duration: 0.28)) {
+                    open.wrappedValue.toggle()
+                }
+            } label: {
                 Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
                     .rotationEffect(.degrees(open.wrappedValue ? 90 : 0))
                     .foregroundStyle(.secondary).frame(width: 14, height: Brand.Metrics.listRowContent)
@@ -197,7 +203,8 @@ private struct ContainersScreen: View {
         .accessibilityAddTraits(store.selection == ContainersStore.groupSelection(key) ? .isSelected : [])
         .listRowSeparator(.hidden)
         if open.wrappedValue {
-            ForEach(containers) { row($0).padding(.leading, 20) }
+            ForEach(containers) { row($0).padding(.leading, 20)
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top))) }
         }
     }
 
