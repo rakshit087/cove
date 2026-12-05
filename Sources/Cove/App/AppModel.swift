@@ -38,7 +38,7 @@ final class AppModel {
         didSet {
             guard selectedProfile != oldValue else { return }
             // Switching away from a not-yet-created profile drops it.
-            if selectedProfile != newProfileName { newProfileName = nil }
+            if selectedProfile != newProfileName { newProfileName = nil; newProfileOptions = nil }
             resetDocker()
             startLog = []
             Task { await refresh() }
@@ -47,11 +47,15 @@ final class AppModel {
     var vmState: VMState = .unknown
     /// Shows the New Profile sheet (sidebar swipe, profile menu, VM › New Profile…).
     var showNewProfile = false
+    /// Shows the Edit Profile sheet for the selected profile.
+    var showEditProfile = false
     /// Shows the welcome cards (first launch, Help › Welcome to Cove…, Settings).
     var showOnboarding = false
     /// A profile chosen in the New Profile sheet that Colima has not created yet.
     /// Colima creates it (and its VM) on the first Start.
     private(set) var newProfileName: String?
+    /// Settings chosen for `newProfileName`, used by its first Start.
+    private(set) var newProfileOptions: ColimaStartOptions?
     var selection: SidebarItem? = .containers
     /// nil when the selected profile's VM is not running.
     var docker: (any DockerAPI)?
@@ -131,10 +135,21 @@ final class AppModel {
         name.count <= 40 && name.range(of: "^[a-zA-Z0-9][a-zA-Z0-9_-]*$", options: .regularExpression) != nil
     }
 
-    /// Selects `name` as a new profile. Nothing is created yet: the VM is made when the user starts it.
-    func prepareNewProfile(_ name: String) {
-        newProfileName = name
+    /// Selects `name` as a new profile with `options`. Nothing is created yet: the VM is made
+    /// when the user starts it (or right away when `startNow`).
+    func prepareNewProfile(_ name: String, options: ColimaStartOptions? = nil, startNow: Bool = false) {
         selectedProfile = name
+        newProfileName = name
+        newProfileOptions = options
+        if startNow { start() }
+    }
+
+    /// The selected profile is waiting for its first Start.
+    var isNewProfilePending: Bool { newProfileName != nil && newProfileName == selectedProfile && currentProfile == nil }
+
+    /// Editing needs a created profile and no lifecycle action in flight.
+    var canEditProfile: Bool {
+        currentProfile != nil && !vmState.isBusy && vmState != .notInstalled && transition == nil
     }
 
     /// The selected profile's name as shown in the UI ("Default" for Colima's "default").
@@ -199,7 +214,9 @@ final class AppModel {
             return
         }
 
-        if let pending = newProfileName, profiles.contains(where: { $0.name == pending }) { newProfileName = nil }
+        if let pending = newProfileName, profiles.contains(where: { $0.name == pending }) {
+            newProfileName = nil; newProfileOptions = nil
+        }
         if !profiles.isEmpty, currentProfile == nil, transition == nil, selectedProfile != newProfileName {
             selectedProfile = profiles[0].name
             return  // didSet triggers another refresh
@@ -267,9 +284,12 @@ final class AppModel {
 
     // MARK: Actions
 
-    func start(options: ColimaStartOptions = ColimaStartOptions()) {
+    /// Starts the selected profile. Without `options`, a new profile uses the settings chosen
+    /// for it and an existing one keeps its saved settings.
+    func start(options: ColimaStartOptions? = nil) {
         guard transition == nil else { return }
         let profile = selectedProfile
+        let options = options ?? (profile == newProfileName ? newProfileOptions : nil) ?? ColimaStartOptions()
         begin(.starting)
         startLog = []
         Task {
@@ -308,6 +328,32 @@ final class AppModel {
                 try await colima.restart(profile: profile)
             } catch {
                 report(error)
+            }
+            await end()
+        }
+    }
+
+    /// Applies new settings to the selected profile. Colima reads them at start, so a running VM
+    /// is stopped and started again; a stopped one is started. The caller confirms first.
+    func applyProfileChanges(_ options: ColimaStartOptions) {
+        guard transition == nil, currentProfile != nil else { return }
+        let profile = selectedProfile
+        let wasRunning = vmState == .running || vmState == .stuck
+        begin(wasRunning ? .stopping : .starting)
+        startLog = []
+        Task {
+            do {
+                if wasRunning {
+                    try await colima.stop(profile: profile, force: false)
+                    transition = .starting
+                    vmState = .starting
+                }
+                startLog = ["Starting \(ColimaProfile.displayName(for: profile)) with new settings…"]
+                for try await line in colima.start(profile: profile, options: options) {
+                    startLog.append(line)
+                }
+            } catch {
+                report(error, offerForceStop: false)
             }
             await end()
         }
