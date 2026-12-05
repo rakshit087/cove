@@ -1,32 +1,41 @@
 import SwiftUI
 import CoveKit
 
-/// Two-line list row: name over image and status, then ports and always-visible Start/Stop and Delete.
+/// Two-line list row: name over image (with the published port beside it), then always-visible
+/// Start/Stop and Delete. Compose containers show their service name ("db"); the full container
+/// name is in the tooltip and for VoiceOver.
 struct ContainerRow: View {
     let container: ContainerSummary
     let isBusy: Bool
     let isSelected: Bool
     var onToggle: () -> Void
     var onDelete: () -> Void
+
+    private var title: String { container.composeService ?? container.displayName }
+
     var body: some View {
         HStack(spacing: 12) {
             ContainerIconTile(image: container.image, state: container.state)
             VStack(alignment: .leading, spacing: 3) {
-                Text(container.displayName)
+                Text(title)
                     .font(.system(size: 14, weight: .medium))
                     .lineLimit(1)
                     .truncationMode(.tail)
-                Text(container.image)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.head)
+                    .accessibilityLabel(container.displayName)
+                HStack(spacing: 6) {
+                    Text(container.image)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    // On the subtitle line so it never squeezes the name.
+                    if let port = ContainerListLogic.publishedPorts(container).first?.publicPort {
+                        PortCapsule(port: port).fixedSize()
+                    }
+                }
             }
             .help("\(container.displayName)\n\(container.image)\n\(container.status)")
             Spacer(minLength: 6)
-            if let port = ContainerListLogic.publishedPorts(container).first?.publicPort {
-                PortCapsule(port: port)
-            }
             actions
         }
         .frame(minHeight: Brand.Metrics.listRowContent)
