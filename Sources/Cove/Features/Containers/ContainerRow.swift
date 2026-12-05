@@ -75,6 +75,8 @@ struct ContainerGroupHeader: View {
     var systemImage = "square.3.layers.3d"
     let containers: [ContainerSummary]
     let store: ContainersStore
+    @State private var menuHover = false
+
     private var runningCount: Int { containers.filter(\.isRunning).count }
 
     var body: some View {
@@ -96,14 +98,22 @@ struct ContainerGroupHeader: View {
                 Divider()
                 Button("Delete All…", systemImage: "trash", role: .destructive) { store.confirmDelete(containers) }
             } label: {
-                Image(systemName: "ellipsis.circle")
+                // Plain glyph in the same square target as the rows' trash button, so the two
+                // line up in one trailing column.
+                Image(systemName: "ellipsis")
+                    .foregroundStyle(.secondary)
+                    .modifier(RowActionTarget())
+                    .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(Color.primary.opacity(menuHover ? 0.08 : 0)))
             }
-            .tint(.secondary)
-            .menuStyle(.borderlessButton)
+            .menuStyle(.button)
+            .buttonStyle(PressDimButtonStyle())
             .menuIndicator(.hidden)
             .fixedSize()
+            .onHover { menuHover = $0 }
             .frame(width: RowActionTarget.size * 2, alignment: .trailing)
             .help("Actions for \(title)")
+            .accessibilityLabel("Actions for \(title)")
         }
     }
 }
