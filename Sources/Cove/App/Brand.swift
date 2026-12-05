@@ -24,6 +24,10 @@ enum Brand {
     static let selectionText = Color(nsColor: dynamic(light: 0x4A6610, dark: 0xC6E25A))
     /// Monochrome icons (row glyphs, status dots): white in dark mode, black in light mode.
     static let icon = Color.primary
+    /// Container status dots: a calm system-like green for running, amber for paused or
+    /// restarting. Stopped dots stay a hollow `icon` ring.
+    static let statusRunning = Color(nsColor: dynamic(light: 0x248A3D, dark: 0x32D74B))
+    static let statusWarning = Color(nsColor: dynamic(light: 0xB25000, dark: 0xFF9F0A))
     /// Neutral tile behind a monochrome glyph (container rows).
     static let iconTile = Color.primary.opacity(0.12)
 

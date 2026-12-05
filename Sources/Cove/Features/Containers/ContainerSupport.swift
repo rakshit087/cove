@@ -49,8 +49,8 @@ extension ContainerSummary {
     var firstPublishedPort: Int? { ContainerListLogic.publishedPorts(self).first?.publicPort }
 }
 
-/// Monochrome container state dot (`Brand.icon`): filled when running, half-dimmed when paused
-/// or restarting, a hollow dimmed ring when stopped. The state is in the tooltip and VoiceOver label.
+/// Container state dot: green when running, amber when paused or restarting, a hollow dimmed
+/// ring when stopped. The state is in the tooltip and VoiceOver label.
 struct StatusDot: View {
     let state: String
     var size: CGFloat = Brand.Metrics.dot
@@ -59,9 +59,9 @@ struct StatusDot: View {
         ZStack {
             switch state {
             case "running":
-                Circle().fill(Brand.icon)
+                Circle().fill(Brand.statusRunning)
             case "paused", "restarting":
-                Circle().fill(Brand.icon.opacity(0.5))
+                Circle().fill(Brand.statusWarning)
             default:
                 Circle().strokeBorder(Brand.icon.opacity(0.55), lineWidth: max(1.25, size * 0.16))
             }
