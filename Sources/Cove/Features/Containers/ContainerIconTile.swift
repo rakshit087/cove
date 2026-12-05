@@ -6,8 +6,6 @@ struct ContainerIconTile: View {
     let image: String
     let state: String
     var size: CGFloat = 32
-    /// Bump to bounce the glyph (row clicked).
-    var bounce = 0
 
     private struct Glyph { let symbol: String?; let mono: String; let color: Color }
 
@@ -41,7 +39,6 @@ struct ContainerIconTile: View {
             .overlay {
                 if let s = g.symbol {
                     Image(systemName: s).font(.system(size: size * 0.45, weight: .semibold)).foregroundStyle(Brand.icon)
-                        .symbolEffect(.bounce, value: bounce)
                 } else {
                     Text(g.mono).font(.system(size: size * 0.4, weight: .bold, design: .rounded)).foregroundStyle(Brand.icon)
                 }

@@ -280,17 +280,12 @@ struct SplitDivider: View {
     }
 }
 
-/// Press feedback for small icon buttons and rows: a quick spring scale-down while pressed.
-/// No movement with Reduce Motion (the press dims instead).
-struct PressScaleButtonStyle: ButtonStyle {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    var pressedScale: CGFloat = 0.86
-
+/// Press feedback for small icon buttons and rows: a quick dim while pressed. No scaling.
+struct PressDimButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed && !reduceMotion ? pressedScale : 1)
-            .opacity(configuration.isPressed && reduceMotion ? 0.6 : 1)
-            .animation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.55), value: configuration.isPressed)
+            .opacity(configuration.isPressed ? 0.55 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
 

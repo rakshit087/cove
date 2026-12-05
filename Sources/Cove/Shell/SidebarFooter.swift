@@ -58,7 +58,6 @@ struct SidebarRow: View {
     @Environment(\.appearsActive) private var appearsActive
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovering = false
-    @State private var bounce = 0
 
     init(item: SidebarItem, isSelected: Bool, action: @escaping () -> Void) {
         self.title = item.title; self.systemImage = item.symbol
@@ -70,12 +69,10 @@ struct SidebarRow: View {
                                             : AnyShapeStyle(.primary)
         Button {
             action()
-            if !reduceMotion { bounce += 1 }
         } label: {
             HStack(spacing: Brand.Metrics.sidebarIconGap) {
                 Image(systemName: systemImage)
                     .font(.system(size: Brand.Metrics.sidebarIconSize, weight: .medium))
-                    .symbolEffect(.bounce, value: bounce)
                     .frame(width: Brand.Metrics.sidebarIconBox)
                 Text(title)
                     .fontWeight(isSelected ? .semibold : .regular)
@@ -87,7 +84,7 @@ struct SidebarRow: View {
             .background { SelectionFill(isSelected: isSelected, isHovering: hovering) }
             .contentShape(Rectangle())
         }
-        .buttonStyle(PressScaleButtonStyle(pressedScale: 0.97))
+        .buttonStyle(PressDimButtonStyle())
         // Rows run edge to edge of the list's own inset, like the native selection.
         .listRowInsets(EdgeInsets())
         .onHover { hovering = $0 }

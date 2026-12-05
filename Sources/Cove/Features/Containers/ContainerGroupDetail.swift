@@ -80,7 +80,7 @@ private struct GroupMemberRow: View {
             .background(hovering ? Color.primary.opacity(0.05) : .clear)
             .contentShape(Rectangle())
         }
-        .buttonStyle(PressScaleButtonStyle(pressedScale: 0.98))
+        .buttonStyle(PressDimButtonStyle())
         .onHover { hovering = $0 }
         .help("Show \(container.displayName)")
     }
