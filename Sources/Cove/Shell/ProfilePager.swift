@@ -1,6 +1,11 @@
 import SwiftUI
 import AppKit
 import CoveKit
+import os
+
+/// COVE_DEBUG_SWIPE=1 logs every scroll event the pager sees (subsystem app.cove, category swipe).
+private let swipeLog: Logger? = ProcessInfo.processInfo.environment["COVE_DEBUG_SWIPE"] == "1"
+    ? Logger(subsystem: "app.cove", category: "swipe") : nil
 
 /// Arc-style Spaces paging for Colima profiles. A two-finger horizontal swipe on the sidebar
 /// drags the content with the fingers, then snaps to the previous / next profile. At the first
@@ -23,8 +28,10 @@ private struct ProfilePager: ViewModifier {
     @State private var accumulated: CGFloat = 0
     @State private var monitor: Any?
     @State private var frameInWindow: CGRect = .zero
-    @State private var dragging = false
-    @State private var claimed = false
+    /// Where the current trackpad gesture over the sidebar stands; nil when there is none.
+    @State private var gesture: SwipeGesture?
+    /// The gesture's start, held back until its first movement shows which way it goes.
+    @State private var heldStart: [NSEvent] = []
 
     /// Pull needed to commit, as a share of the sidebar width.
     private var commitDistance: CGFloat { max(width * 0.4, 80) }
@@ -80,40 +87,70 @@ private struct ProfilePager: ViewModifier {
     }
 
     /// Returns true when the event is consumed (a horizontal swipe over the sidebar).
+    ///
+    /// The sidebar's scroll view takes over the whole gesture once it sees its start, so the
+    /// start (may-begin / began) is held back here. The first movement decides: horizontal
+    /// swipes are ours; vertical ones get the held start replayed to the list and pass through.
     private func handle(_ event: NSEvent) -> Bool {
         guard let window = event.window, window.isKeyWindow else { return false }
         // Window coordinates are bottom-left; the global SwiftUI frame is top-left of the content view.
         let p = event.locationInWindow
         let h = window.contentView?.bounds.height ?? 0
         let point = CGPoint(x: p.x, y: h - p.y)
+        swipeLog?.info("phase=\(event.phase.rawValue, privacy: .public) mom=\(event.momentumPhase.rawValue, privacy: .public) dx=\(event.scrollingDeltaX, privacy: .public) dy=\(event.scrollingDeltaY, privacy: .public) gesture=\(String(describing: gesture), privacy: .public) pull=\(pull, privacy: .public)")
 
-        switch event.phase {
-        case .began:
-            accumulated = 0
-            dragging = frameInWindow.contains(point)
-        case .changed, .ended, .cancelled:
-            break
-        default:
-            // Momentum events: swallow while we own the gesture.
-            return dragging && event.momentumPhase != []
+        // Momentum after a swipe we own: swallow it so the list does not scroll on.
+        if event.phase == [] {
+            return event.momentumPhase != [] && gesture == .claimed
         }
-        guard dragging else { return false }
-
-        if event.phase == .changed {
-            // Only claim the gesture when it is clearly horizontal (vertical scroll stays with the list).
-            if !claimed {
-                if abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) { claimed = true } else { return false }
+        switch event.phase {
+        case .mayBegin, .began:
+            if event.phase == .mayBegin || gesture == nil || gesture == .passing {
+                guard frameInWindow.contains(point), event.hasPreciseScrollingDeltas else { gesture = nil; return false }
+                gesture = .undecided
+                accumulated = 0
+                heldStart.append(event)
+                return true
+            }
+            heldStart.append(event)
+            return true
+        case .changed:
+            switch gesture {
+            case .undecided?:
+                let dx = abs(event.scrollingDeltaX), dy = abs(event.scrollingDeltaY)
+                if dx == 0 && dy == 0 { return true }
+                if dx > dy {
+                    gesture = .claimed
+                    heldStart.removeAll()
+                } else {
+                    // Vertical: give the list the start it missed, then let the gesture through.
+                    gesture = .passing
+                    for e in heldStart { window.sendEvent(e) }
+                    heldStart.removeAll()
+                    return false
+                }
+            case .claimed?: break
+            default: return false
             }
             accumulated += event.scrollingDeltaX
             track(accumulated)
             return true
+        default: // ended, cancelled
+            let was = gesture
+            gesture = nil
+            heldStart.removeAll()
+            switch was {
+            case .claimed?:
+                finish(translation: accumulated)
+                accumulated = 0
+                // Keep swallowing the momentum that follows this swipe.
+                gesture = .claimed
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { if gesture == .claimed { gesture = nil } }
+                return true
+            case .undecided?: return true
+            default: return false
+            }
         }
-        let wasClaimed = claimed
-        dragging = false; claimed = false
-        guard wasClaimed else { return false }
-        finish(translation: accumulated)
-        accumulated = 0
-        return true
     }
 
     private var hasPrev: Bool { model.selectedProfileIndex > 0 }
@@ -178,6 +215,8 @@ private struct ProfilePager: ViewModifier {
         }
     }
 }
+
+private enum SwipeGesture { case undecided, claimed, passing }
 
 extension View {
     /// Two-finger swipe paging between Colima profiles (Arc "Spaces" style).
