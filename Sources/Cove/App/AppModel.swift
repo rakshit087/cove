@@ -40,6 +40,7 @@ final class AppModel {
             // Switching away from a not-yet-created profile drops it.
             if selectedProfile != newProfileName { newProfileName = nil; newProfileOptions = nil }
             resetDocker()
+            adoptKnownSocket()
             startLog = []
             Task { await refresh() }
         }
@@ -294,6 +295,17 @@ final class AppModel {
             pingFailingSince = since
             vmState = Date().timeIntervalSince(since) > Self.stuckThreshold ? .stuck : .running
         }
+    }
+
+    /// Switching to a profile the last poll saw running: connect to its usual socket right away,
+    /// so the screens go straight to the new profile instead of showing "VM unavailable" for most
+    /// of a second while `colima list` and `colima status` run. The refresh that follows confirms it.
+    private func adoptKnownSocket() {
+        guard transition == nil, let p = currentProfile, p.isRunning else { return }
+        let path = colima.dockerSocketPath(profile: p.name)
+        guard FileManager.default.fileExists(atPath: path) else { return }
+        socketPath = path
+        docker = makeDocker(path)
     }
 
     private func resetDocker() {
