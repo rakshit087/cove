@@ -3,260 +3,201 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Cove: a native Mac app for Colima</title>
-  <meta name="description" content="Cove gives Colima a real Mac window and menu bar. Start and stop VMs, and manage containers, images, volumes, networks and Kubernetes.">
-  <meta property="og:title" content="Cove: a native Mac app for Colima">
-  <meta property="og:description" content="Start and stop Colima VMs, and manage containers, images, volumes, networks and Kubernetes, from a native Mac window and the menu bar.">
+  <title>Cove, a Mac app for Colima</title>
+  <meta name="description" content="Cove is a small Mac app for Colima. See your containers, read logs and start or stop your VMs without the terminal.">
+  <meta property="og:title" content="Cove, a Mac app for Colima">
+  <meta property="og:description" content="See your containers, read logs and start or stop your Colima VMs without the terminal.">
   <meta property="og:image" content="https://rakshit087.github.io/cove/icon.png">
-  <meta property="og:url" content="https://rakshit087.github.io/cove/">
-  <meta name="theme-color" content="#0e0f10">
   <link rel="icon" href="llama.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.png">
+  <link rel="preload" href="fonts/rethink-sans-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
+  <script>
+    // Ink or paper: the saved choice, else the system's dark or light setting.
+    (() => {
+      const saved = localStorage.getItem("theme");
+      const ink = saved ? saved === "ink" : matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.theme = ink ? "ink" : "paper";
+    })();
+  </script>
   <style>
+    /* Same type and colours as rakshit087.xyz: paper and ink instead of light and dark,
+       after sanrok.studio's grey paper and slate ink.
+       The accent is the app's lime. */
+    @font-face {
+      font-family: "Rethink Sans";
+      font-style: normal;
+      font-display: swap;
+      font-weight: 400 800;
+      src: url("fonts/rethink-sans-latin-wght.woff2") format("woff2-variations");
+    }
     :root {
-      --bg: #0e0f10;
-      --panel: #17191b;
-      --line: #2a2d30;
-      --text: #f2f4f0;
-      --muted: #a3a8a0;
-      --lime: #b6d446;
-      --lime-hi: #e8ff66;
-      --green: #62de5c;
-      --teal: #0bb5b0;
-      --radius: 14px;
+      --bg: #d9d7d2;
+      --ink: #293b3c;
+      --prose: #556261;
+      --muted: #818987;
+      --faint: #9ba09e;
+      --rule: #bfc0bc;
+      --code: #e5e2dd;
+      --accent: #5c7d12;        /* the app's accent, dark enough for text on paper */
+      --lime: #b6d446;          /* the app's lime */
+      --on-lime: #1c2007;
+      font-size: 18px;
+    }
+    html[data-theme="ink"] {
+      --bg: #1d2829;
+      --ink: #d9d7d2;
+      --prose: #afb1ad;
+      --muted: #848886;
+      --faint: #686e6d;
+      --rule: #394242;
+      --code: #253233;
+      --accent: #b6d446;
       color-scheme: dark;
     }
+    html { background: var(--bg); transition: background-color 0.25s ease; }
+    /* Paper grain, very faint. */
+    body::before {
+      content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 10;
+      opacity: 0.07; mix-blend-mode: multiply;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+    html[data-theme="ink"] body::before { mix-blend-mode: screen; opacity: 0.05; filter: invert(1); }
     * { box-sizing: border-box; }
-    html { -webkit-text-size-adjust: 100%; }
     body {
       margin: 0;
-      background:
-        radial-gradient(60rem 40rem at 50% -10rem, rgba(182, 212, 70, 0.16), transparent 70%),
-        var(--bg);
-      color: var(--text);
-      font: 17px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Rethink Sans", system-ui, sans-serif;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
     }
-    a { color: var(--lime); text-decoration: none; }
-    a:hover { text-decoration: underline; }
-    a:focus-visible, button:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; border-radius: 6px; }
-    .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+    .wrap { max-width: 36rem; margin: 0 auto; padding: 0 1.333rem; }
+    a { color: inherit; }
+    .link { text-decoration: underline 1px var(--accent); text-underline-offset: 3px; }
+    .link:hover { color: var(--accent); }
+    a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
 
-    header.top { display: flex; justify-content: space-between; align-items: center; padding: 20px 0; }
-    .brand { display: flex; align-items: center; gap: 10px; color: var(--text); font-weight: 650; }
-    .brand img { width: 28px; height: 28px; }
-    .top nav { display: flex; gap: 22px; font-size: 15px; }
-    .top nav a { color: var(--muted); }
-    .top nav a:hover { color: var(--text); text-decoration: none; }
-
-    .hero { text-align: center; padding: 56px 0 40px; }
-    .hero .icon { width: 148px; height: 148px; filter: drop-shadow(0 18px 40px rgba(98, 222, 92, 0.25)); }
-    h1 {
-      font-size: clamp(40px, 7vw, 68px); line-height: 1.05; letter-spacing: -0.03em; margin: 22px 0 14px;
+    nav .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; padding-top: 2.222rem; padding-bottom: 0.444rem; }
+    nav .home { font-size: 0.875rem; font-weight: 500; text-decoration: none; }
+    nav ul { display: flex; gap: 1.111rem; list-style: none; margin: 0; padding: 0; font-size: 0.875rem; }
+    nav ul a { color: var(--muted); text-decoration: none; transition: color 0.15s; }
+    nav ul a:hover { color: var(--ink); }
+    .theme-toggle {
+      display: inline-flex; align-items: center; gap: 0.4rem; color: var(--muted);
+      background: none; border: 0; padding: 0; cursor: pointer; font: inherit; line-height: inherit; height: 1lh; vertical-align: top;
     }
-    h1 .grad {
-      background: linear-gradient(100deg, var(--lime-hi), var(--green) 55%, var(--teal));
-      -webkit-background-clip: text; background-clip: text; color: transparent;
+    .theme-toggle:hover { color: var(--ink); }
+    .theme-toggle .dot {
+      width: 0.9em; height: 0.9em; border-radius: 50%; border: 1px solid currentColor;
+      background: linear-gradient(90deg, currentColor 50%, transparent 50%);
     }
-    .lede { color: var(--muted); font-size: clamp(18px, 2.2vw, 21px); max-width: 640px; margin: 0 auto 32px; }
 
-    .cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; align-items: stretch; }
+    main.wrap { padding-top: 2.667rem; padding-bottom: 3rem; }
+    .icon { width: 56px; height: 56px; display: block; margin-bottom: 1.333rem; }
+    h1 { font-size: 1.125rem; font-weight: 500; line-height: 1.6; max-width: 38ch; margin: 0; }
+    section { margin-top: 2.222rem; padding-top: 2.222rem; border-top: 1px solid var(--rule); }
+    section:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+    h2 { font-size: 0.875rem; font-weight: 600; margin: 0 0 1.333rem; }
+    p, li { color: var(--prose); line-height: 1.8; }
+    p { margin: 1.111rem 0 0; }
+    h2 + p, h2 + ul, h2 + pre { margin-top: 0; }
+    ul.plain { margin: 0; padding-left: 1.1rem; }
+    ul.plain li { margin-top: 0.5rem; }
+    ul.plain li::marker { color: var(--accent); }
+    .faint { color: var(--faint); font-size: 0.875rem; line-height: 1.7; }
+    pre, code { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+    pre {
+      background: var(--code); border-radius: 6px; padding: 0.75rem 0.9rem; margin: 0;
+      font-size: 0.8rem; line-height: 1.6; color: var(--ink); overflow-x: auto;
+    }
+    code { font-size: 0.85em; }
+    .actions { display: flex; flex-wrap: wrap; gap: 0.667rem; margin-top: 1.778rem; }
     .btn {
-      display: inline-flex; align-items: center; gap: 10px; padding: 13px 22px; border-radius: 12px;
-      font-weight: 600; font-size: 16px; border: 1px solid transparent; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.45rem 0.9rem;
+      border-radius: 4px; font-size: 0.875rem; font-weight: 500; text-decoration: none;
+      border: 1px solid var(--ink); color: var(--ink); transition: background-color 0.15s, color 0.15s;
     }
-    .btn.primary { background: var(--lime); color: #11140a; }
-    .btn.primary:hover { background: var(--lime-hi); text-decoration: none; }
-    .btn.ghost { border-color: var(--line); color: var(--text); background: var(--panel); }
-    .btn.ghost:hover { border-color: #3d4246; text-decoration: none; }
-    .btn svg { width: 18px; height: 18px; }
+    .btn:hover { background: var(--ink); color: var(--bg); }
+    .btn.primary { background: var(--lime); border-color: var(--lime); color: var(--on-lime); }
+    .btn.primary:hover { filter: brightness(1.06); background: var(--lime); color: var(--on-lime); }
+    footer.wrap { border-top: 1px solid var(--rule); padding-top: 1.333rem; padding-bottom: 2.667rem; color: var(--faint); font-size: 0.75rem; }
+    .shot { margin-top: 2.222rem; }
+    .shot img { width: 100%; height: auto; display: block; border-radius: 8px; }
 
-    .brew {
-      display: inline-flex; align-items: center; gap: 14px; margin-top: 18px; padding: 10px 10px 10px 18px;
-      background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
-      font: 15px/1.4 ui-monospace, "SF Mono", Menlo, monospace; max-width: 100%;
-    }
-    .brew code { white-space: nowrap; overflow-x: auto; }
-    .brew .prompt { color: var(--lime); user-select: none; }
-    .copy {
-      font: 600 13px/1 -apple-system, system-ui, sans-serif; color: var(--text); background: #24272a;
-      border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; cursor: pointer; flex: none;
-    }
-    .copy:hover { background: #2d3134; }
-    .meta { color: var(--muted); font-size: 14px; margin-top: 14px; }
-
-    .shot { margin: 48px auto 0; max-width: 980px; }
-    .shot img {
-      width: 100%; height: auto; display: block; border-radius: 12px;
-      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.06);
-    }
-
-    section { padding: 72px 0 0; }
-    h2 { font-size: 30px; letter-spacing: -0.02em; margin: 0 0 8px; text-align: center; }
-    .sub { color: var(--muted); text-align: center; margin: 0 auto 36px; max-width: 560px; }
-    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-    .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; }
-    .card h3 { margin: 12px 0 6px; font-size: 17px; }
-    .card p { margin: 0; color: var(--muted); font-size: 15px; }
-    .card .glyph {
-      width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center;
-      background: rgba(182, 212, 70, 0.14); color: var(--lime);
-    }
-    .card .glyph svg { width: 20px; height: 20px; }
-
-    .faq { max-width: 720px; margin: 0 auto; }
-    details { border-bottom: 1px solid var(--line); padding: 16px 0; }
-    summary { cursor: pointer; font-weight: 600; list-style: none; }
-    summary::-webkit-details-marker { display: none; }
-    summary::before { content: "+"; color: var(--lime); display: inline-block; width: 22px; }
-    details[open] summary::before { content: "−"; }
-    details p { color: var(--muted); margin: 10px 0 0 22px; }
-
-    footer { margin-top: 88px; padding: 28px 0 40px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
-    footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
-
-    @media (max-width: 820px) { .grid { grid-template-columns: 1fr 1fr; } }
-    @media (max-width: 560px) {
-      .grid { grid-template-columns: 1fr; }
-      .top nav a.hide-sm { display: none; }
-      .hero { padding-top: 32px; }
-      .brew { font-size: 13px; }
-    }
-    @media (prefers-reduced-motion: no-preference) {
-      .hero .icon { animation: rise 0.7s ease-out both; }
-      @keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+    @media (max-width: 420px) {
+      .wrap { padding: 0 1.111rem; }
+      nav .wrap { padding-top: 1.778rem; }
+      main.wrap { padding-top: 2rem; padding-bottom: 2.222rem; }
     }
   </style>
 </head>
 <body>
-  <header class="top wrap">
-    <a class="brand" href="./"><img src="icon.png" alt="">Cove</a>
-    <nav>
-      <a href="#features" class="hide-sm">Features</a>
-      <a href="#faq" class="hide-sm">FAQ</a>
-      <a href="https://github.com/rakshit087/cove">GitHub</a>
-    </nav>
-  </header>
-
-  <main>
-    <div class="hero wrap">
-      <img class="icon" src="icon.png" alt="Cove app icon: a green llama" width="148" height="148">
-      <h1>Colima, <span class="grad">at home on your Mac.</span></h1>
-      <p class="lede">Cove gives <a href="https://github.com/abiosoft/colima">Colima</a> a native window and a menu bar. Start and stop your VMs, and manage containers, images, volumes, networks and Kubernetes, without the terminal.</p>
-
-      <div class="cta">
-        <a class="btn primary" id="download" href="https://github.com/rakshit087/cove/releases/latest">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
-          <span id="download-label">Download for macOS</span>
-        </a>
-        <a class="btn ghost" href="https://github.com/rakshit087/cove">
-          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.9 1.2 1.9 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.6 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z"/></svg>
-          View on GitHub
-        </a>
-      </div>
-
-      <div class="brew" role="group" aria-label="Install with Homebrew">
-        <code><span class="prompt">$ </span><span id="brew-cmd">brew install --cask rakshit087/tap/cove</span></code>
-        <button class="copy" id="copy" type="button">Copy</button>
-      </div>
-      <p class="meta">Free and open source · macOS 14 or later · Apple silicon and Intel · Signed and notarized</p>
-
-      <div class="shot">
-        <picture>
-          <source media="(prefers-color-scheme: light)" srcset="screenshots/containers-light.png">
-          <img src="screenshots/containers-dark.png" alt="Cove showing a running container with its CPU, memory, disk and network use" width="1600" height="1000" onerror="this.closest('.shot').remove()">
-        </picture>
-      </div>
+  <nav>
+    <div class="wrap">
+      <a class="home" href="./">Cove</a>
+      <ul>
+        <li><a href="#install">Install</a></li>
+        <li><a href="https://github.com/rakshit087/cove">Source</a></li>
+        <li><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch between ink and paper"><span class="dot" aria-hidden="true"></span></button></li>
+      </ul>
     </div>
+  </nav>
 
-    <section id="features" class="wrap">
-      <h2>Everything Colima runs, in one window</h2>
-      <p class="sub">Cove talks to the Colima you already have. No new VM, no account, no telemetry.</p>
-      <div class="grid">
-        <div class="card">
-          <div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div>
-          <h3>Profiles</h3>
-          <p>Each Colima profile is a VM. Swipe the sidebar to switch, and create or edit CPUs, memory, disk, Rosetta and Kubernetes.</p>
-        </div>
-        <div class="card">
-          <div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></div>
-          <h3>Containers</h3>
-          <p>Grouped by Compose project, with live CPU, memory, disk and network use, logs, and ports that open in your browser.</p>
-        </div>
-        <div class="card">
-          <div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></svg></div>
-          <h3>Images, volumes, networks</h3>
-          <p>List, pull, create and remove them. See what is in use and what is taking up space.</p>
-        </div>
-        <div class="card">
-          <div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"/></svg></div>
-          <h3>Kubernetes</h3>
-          <p>Turn on the profile's k3s cluster, then browse pods, deployments and services, and follow pod logs.</p>
-        </div>
-        <div class="card">
-          <div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="5" rx="1.5"/><path d="M7 12h10M7 16h6"/></svg></div>
-          <h3>Menu bar</h3>
-          <p>VM state at a glance. Start or stop the VM and restart a container without opening the window.</p>
-        </div>
-        <div class="card">
-          <div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M21 3v6h-6"/></svg></div>
-          <h3>Native and up to date</h3>
-          <p>SwiftUI and AppKit, light and dark, Liquid Glass on macOS 26. Cove updates itself when a new version is out.</p>
-        </div>
+  <main class="wrap">
+    <section>
+      <img class="icon" src="icon.png" alt="Cove app icon, a green llama" width="56" height="56">
+      <h1>A small Mac app for Colima, so you can see your containers without opening a terminal.</h1>
+      <p>I run Docker through <a class="link" href="https://github.com/abiosoft/colima">Colima</a> every day. It works well, but I kept wishing it had a window: somewhere to see what's running, read a log or restart a container without typing commands. So I made Cove. It doesn't replace Colima, it shows you what Colima is already running.</p>
+      <div class="actions">
+        <a class="btn primary" id="download-icon" href="https://github.com/rakshit087/cove/releases/latest">Download for Mac</a>
+        <a class="btn" href="https://github.com/rakshit087/cove">Source on GitHub ↗</a>
+      </div>
+      <div class="shot">
+        <img src="screenshots/containers-light.png" alt="Cove showing a running container" onerror="this.closest('.shot').remove()">
       </div>
     </section>
 
-    <section id="faq" class="wrap">
-      <h2>Questions</h2>
-      <div class="faq">
-        <details>
-          <summary>Do I need Colima?</summary>
-          <p>Yes. Cove is a window onto Colima, which runs the VM and the containers. Homebrew installs Colima with Cove if you don't have it. With the download, run <code>brew install colima</code> first.</p>
-        </details>
-        <details>
-          <summary>How is this different from Docker Desktop or OrbStack?</summary>
-          <p>Cove doesn't run containers itself. If you already use Colima from the terminal, Cove shows the same VMs and containers, and you can keep using the CLI side by side.</p>
-        </details>
-        <details>
-          <summary>Does it work with containerd profiles?</summary>
-          <p>Cove can create and start them. The Containers, Images, Volumes and Networks screens need the Docker runtime. With containerd, use <code>nerdctl</code> in a terminal.</p>
-        </details>
-        <details>
-          <summary>What does Cove send over the network?</summary>
-          <p>Only a daily check for a new version. It sends no data about you or your Mac.</p>
-        </details>
-        <details>
-          <summary>Is it affiliated with Colima?</summary>
-          <p>No. Cove is an independent, MIT-licensed project.</p>
-        </details>
-      </div>
+    <section id="install">
+      <h2>Install</h2>
+      <pre><code>brew install --cask rakshit087/tap/cove</code></pre>
+      <p>Or <a class="link" id="download" href="https://github.com/rakshit087/cove/releases/latest">download the app</a> and drag it to Applications. You'll need Colima too (<code>brew install colima</code>). Cove runs on macOS 14 or later, on Apple silicon and Intel Macs.</p>
+    </section>
+
+    <section>
+      <h2>What it does</h2>
+      <ul class="plain">
+        <li>Starts, stops and switches between your Colima profiles. You can swipe the sidebar to move between them.</li>
+        <li>Shows your containers, grouped by Compose project, with their CPU, memory and logs.</li>
+        <li>Lists your images, volumes and networks, and lets you clean them up.</li>
+        <li>If you turn on Kubernetes, shows your pods, deployments and services.</li>
+        <li>Puts the VM's state in the menu bar, so you can start or stop it from there.</li>
+      </ul>
+      <p>It doesn't collect anything about you. The only thing it checks online is whether there's a new version.</p>
+    </section>
+
+    <section>
+      <h2>About</h2>
+      <p>Cove is free and open source under the MIT licence. It's a side project, and it isn't affiliated with Colima. If something breaks or you have an idea, <a class="link" href="https://github.com/rakshit087/cove/issues">open an issue</a>.</p>
+      <p class="faint">Swift, SwiftUI, AppKit, Sparkle</p>
     </section>
   </main>
-
-  <footer>
-    <div class="wrap">
-      <span>Cove · MIT licence · Not affiliated with Colima</span>
-      <span><a href="https://github.com/rakshit087/cove">GitHub</a> · <a href="https://github.com/rakshit087/cove/releases">Releases</a> · <a href="https://github.com/rakshit087/cove/issues">Report a problem</a></span>
-    </div>
-  </footer>
+  <footer class="wrap">MIT licence · Not affiliated with Colima</footer>
 
   <script>
-    // Copy the Homebrew command.
-    const copy = document.getElementById("copy");
-    copy.addEventListener("click", async () => {
-      try {
-        await navigator.clipboard.writeText(document.getElementById("brew-cmd").textContent);
-        copy.textContent = "Copied";
-      } catch { copy.textContent = "Select it"; }
-      setTimeout(() => { copy.textContent = "Copy"; }, 1600);
-    });
-    // Point the download button straight at the latest DMG. Without the API, it opens the releases page.
+    (() => {
+      const root = document.documentElement;
+      document.getElementById("theme-toggle").addEventListener("click", () => {
+        root.dataset.theme = root.dataset.theme === "ink" ? "paper" : "ink";
+        localStorage.setItem("theme", root.dataset.theme);
+      });
+    })();
+    // Link straight to the newest DMG once there is a release.
     fetch("https://api.github.com/repos/rakshit087/cove/releases/latest")
       .then(r => r.ok ? r.json() : Promise.reject())
       .then(release => {
         const dmg = (release.assets || []).find(a => a.name.endsWith(".dmg"));
         if (!dmg) return;
-        document.getElementById("download").href = dmg.browser_download_url;
-        document.getElementById("download-label").textContent = `Download ${release.tag_name}`;
+        for (const id of ["download", "download-icon"]) document.getElementById(id).href = dmg.browser_download_url;
       })
       .catch(() => {});
   </script>
