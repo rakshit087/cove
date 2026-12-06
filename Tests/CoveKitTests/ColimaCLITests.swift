@@ -132,6 +132,8 @@ import Foundation
         try await cli.delete(profile: "dev")
         #expect(fake.calls() == ["restart dev", "delete dev --force"])
         #expect(!fake.calls().contains { $0.contains("--data") })
+        try await cli.delete(profile: "dev", data: true)
+        #expect(fake.calls().last == "delete dev --force --data")
     }
 
     @Test func dockerSocketPathUsesColimaHome() {

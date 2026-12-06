@@ -148,9 +148,9 @@ public final class ColimaCLI: ColimaControlling, @unchecked Sendable {
         try await runChecked(["restart", profile], timeout: Timeout.long)
     }
 
-    /// Never passes `--data`: the profile's container data is kept.
-    public func delete(profile: String) async throws {
-        try await runChecked(["delete", profile, "--force"], timeout: Timeout.long)
+    /// Passes `--data` only when asked: by default the profile's container data is kept.
+    public func delete(profile: String, data: Bool) async throws {
+        try await runChecked(["delete", profile, "--force"] + (data ? ["--data"] : []), timeout: Timeout.long)
     }
     static func kubernetesArguments(_ action: String, profile: String) -> [String] {
         ["kubernetes", action, "--profile", profile]

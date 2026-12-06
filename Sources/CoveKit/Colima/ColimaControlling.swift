@@ -34,7 +34,10 @@ public protocol ColimaControlling: AnyObject, Sendable {
     func start(profile: String, options: ColimaStartOptions) -> AsyncThrowingStream<String, Error>
     func stop(profile: String, force: Bool) async throws
     func restart(profile: String) async throws
-    func delete(profile: String) async throws
+    /// `colima delete <profile> --force`: removes the VM and its settings. With `data`, also
+    /// `--data`, which removes the container runtime data (images, containers, volumes) that
+    /// Colima otherwise keeps for a profile created again under the same name.
+    func delete(profile: String, data: Bool) async throws
     /// `colima kubernetes start -p <profile>`: provisions and starts k3s inside the running VM,
     /// without restarting it. Yields log lines. Colima does not save this in the profile's config,
     /// so k3s stays off after the next VM start unless it is started with `--kubernetes`.
@@ -43,4 +46,9 @@ public protocol ColimaControlling: AnyObject, Sendable {
     func stopKubernetes(profile: String) async throws
     /// Expected docker socket path for a profile (`~/.colima/<profile>/docker.sock`), without asking colima.
     func dockerSocketPath(profile: String) -> String
+}
+
+extension ColimaControlling {
+    /// Deletes the profile's VM, keeping its container data.
+    public func delete(profile: String) async throws { try await delete(profile: profile, data: false) }
 }

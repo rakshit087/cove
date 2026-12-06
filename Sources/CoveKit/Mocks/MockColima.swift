@@ -103,8 +103,8 @@ public final class MockColima: ColimaControlling, @unchecked Sendable {
 
     public func stop(profile: String, force: Bool) async throws { record("stop:\(profile):\(force)"); setStatus(profile, "Stopped") }
     public func restart(profile: String) async throws { record("restart:\(profile)"); setStatus(profile, "Running") }
-    public func delete(profile: String) async throws {
-        record("delete:\(profile)"); lock.lock(); profiles.removeAll { $0.name == profile }; configs[profile] = nil; lock.unlock()
+    public func delete(profile: String, data: Bool) async throws {
+        record("delete:\(profile)" + (data ? ":data" : "")); lock.lock(); profiles.removeAll { $0.name == profile }; configs[profile] = nil; lock.unlock()
     }
     public func startKubernetes(profile: String) -> AsyncThrowingStream<String, Error> {
         record("kubernetes-start:\(profile)")
