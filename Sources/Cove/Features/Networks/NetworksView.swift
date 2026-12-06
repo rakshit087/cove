@@ -48,7 +48,7 @@ struct NetworksView: View {
         // Fill the pane so the header bar stays on top when an empty state replaces the table.
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .navigationTitle("Networks")
-        .navigationSubtitle(store.hasLoaded ? Fmt.count(rows.count, of: store.networks.count, "network") : "")
+        .screenSubtitle(store.hasLoaded ? Fmt.count(rows.count, of: store.networks.count, "network") : "", loaded: store.hasLoaded, for: .networks)
         .listHeader(text: $searchText, prompt: "Filter networks") {
             Button { showCreate = true } label: { Label("New Network…", systemImage: "plus") }
                 .keyboardShortcut("n", modifiers: .command)
@@ -81,7 +81,6 @@ struct NetworksView: View {
         } message: {
             Text("Networks that containers are connected to cannot be deleted.")
         }
-        .toolbar { VMToolbarItems() }
         .refreshOnDockerEvents(docker, types: ["network"]) { await store.load() }
         .errorAlert("Network Error", message: $store.errorMessage)
     }

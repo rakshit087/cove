@@ -302,3 +302,27 @@ struct SelectionFill: View {
                              : (isHovering ? Color.primary.opacity(0.06) : .clear))
     }
 }
+
+/// A screen's window subtitle that holds its last loaded text while the screen reloads (e.g.
+/// rebuilt for another profile), instead of blanking until the first load finishes.
+private struct ScreenSubtitle: ViewModifier {
+    @Environment(AppModel.self) private var model
+    let item: SidebarItem
+    let text: String
+    let loaded: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .navigationSubtitle(loaded ? text : (model.lastSubtitles[item] ?? text))
+            .onChange(of: loaded ? text : nil, initial: true) { _, t in
+                if let t, model.lastSubtitles[item] != t { model.lastSubtitles[item] = t }
+            }
+    }
+}
+
+extension View {
+    /// Window subtitle for screen `item`; `loaded` is false until the screen's first load.
+    func screenSubtitle(_ text: String, loaded: Bool, for item: SidebarItem) -> some View {
+        modifier(ScreenSubtitle(item: item, text: text, loaded: loaded))
+    }
+}

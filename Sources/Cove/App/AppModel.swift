@@ -58,6 +58,9 @@ final class AppModel {
     /// Settings chosen for `newProfileName`, used by its first Start.
     private(set) var newProfileOptions: ColimaStartOptions?
     var selection: SidebarItem? = .containers
+    /// Last subtitle each screen showed after a load. A screen rebuilt for another profile keeps
+    /// showing it until its own first load, so the title bar does not blink empty mid-swipe.
+    var lastSubtitles: [SidebarItem: String] = [:]
     /// nil when the selected profile's VM is not running.
     var docker: (any DockerAPI)?
     var lastError: String?

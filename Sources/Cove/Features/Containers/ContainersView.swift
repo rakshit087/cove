@@ -35,7 +35,7 @@ private struct ContainersScreen: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
             .navigationTitle("Containers")
-            .navigationSubtitle(subtitle)
+            .screenSubtitle(subtitle, loaded: store.hasLoaded, for: .containers)
             .task { await store.run() }
             .task {
                 // Dev aid for screenshots: COVE_SELECT=<container name> (or group:<project>)
@@ -57,9 +57,6 @@ private struct ContainersScreen: View {
                 }
                 .disabled(selected.isEmpty)
                 .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
-            }
-            .toolbar {
-                VMToolbarItems()
             }
             .alert("Container Error", isPresented: Binding(get: { store.errorMessage != nil },
                                                         set: { if !$0 { store.errorMessage = nil } })) {

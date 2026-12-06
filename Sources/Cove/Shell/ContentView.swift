@@ -36,6 +36,9 @@ struct ContentView: View {
         } detail: {
             detail
                 .navigationTitle(model.selection?.title ?? "Cove")
+                // One toolbar for every screen, outside the part rebuilt on a profile switch,
+                // so it is not torn down and re-added mid-swipe.
+                .toolbar { VMToolbarItems() }
         }
         .alert("Something went wrong", isPresented: errorPresented) {
             if model.offerForceStop {
@@ -85,7 +88,6 @@ struct ContentView: View {
             VMUnavailableView()
                 // Say why the screen is empty, in the same place the screens show their counts.
                 .navigationSubtitle(unavailableSubtitle)
-                .toolbar { VMToolbarItems() }
         }
     }
 

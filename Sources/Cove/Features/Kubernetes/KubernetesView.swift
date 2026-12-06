@@ -25,8 +25,7 @@ private struct KubernetesScreen: View {
     var body: some View {
         content
             .navigationTitle("Kubernetes")
-            .navigationSubtitle(subtitle)
-            .toolbar { VMToolbarItems() }
+            .screenSubtitle(subtitle, loaded: store.state != .checking, for: .kubernetes)
             .task { await store.run() }
             .errorAlert("Kubernetes Error", message: Bindable(store).errorMessage)
             .confirmationDialog(store.confirmation?.title ?? "",

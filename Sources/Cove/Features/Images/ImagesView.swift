@@ -66,7 +66,7 @@ struct ImagesView: View {
         // Fill the pane so the header bar stays on top when an empty state replaces the table.
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .navigationTitle("Images")
-        .navigationSubtitle(subtitle(rows))
+        .screenSubtitle(subtitle(rows), loaded: store.hasLoaded, for: .images)
         .listHeader(text: $searchText, prompt: "Filter images") {
             Button { showPull = true } label: { Label("Pull Image…", systemImage: "arrow.down.circle") }
                 .keyboardShortcut("n", modifiers: .command)
@@ -83,7 +83,6 @@ struct ImagesView: View {
         .sheet(isPresented: $showPull) {
             PullImageSheet(docker: docker) { Task { await store.load() } }
         }
-        .toolbar { VMToolbarItems() }
         .confirmationDialog(deleteTitle, isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
                             titleVisibility: .visible, presenting: pendingDelete) { pending in
             Button(pending.force ? "Force Delete" : "Delete", role: .destructive) {

@@ -48,7 +48,7 @@ struct VolumesView: View {
         // Fill the pane so the header bar stays on top when an empty state replaces the table.
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .navigationTitle("Volumes")
-        .navigationSubtitle(store.hasLoaded ? Fmt.count(rows.count, of: store.volumes.count, "volume") : "")
+        .screenSubtitle(store.hasLoaded ? Fmt.count(rows.count, of: store.volumes.count, "volume") : "", loaded: store.hasLoaded, for: .volumes)
         .listHeader(text: $searchText, prompt: "Filter volumes") {
             Button { showCreate = true } label: { Label("New Volume…", systemImage: "plus") }
                 .keyboardShortcut("n", modifiers: .command)
@@ -81,7 +81,6 @@ struct VolumesView: View {
         } message: {
             Text("The data in the volume is permanently lost. Volumes used by a container cannot be deleted.")
         }
-        .toolbar { VMToolbarItems() }
         .refreshOnDockerEvents(docker, types: ["volume"]) { await store.load() }
         .errorAlert("Volume Error", message: $store.errorMessage)
     }
