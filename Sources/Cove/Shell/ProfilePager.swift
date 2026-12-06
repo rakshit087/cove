@@ -12,10 +12,12 @@ private let swipeLog: Logger? = ProcessInfo.processInfo.environment["COVE_DEBUG_
 /// profile the content stretches a little and springs back.
 ///
 /// Swiping left past the last profile (fingers right to left) slides the sidebar away 1:1 and
-/// brings in a "New Profile" page from the right edge: a "+" tile that grows as you pull. Past
-/// the commit point the tile snaps to lime with a trackpad tick (and ticks again if you pull
-/// back). Letting go there slides the page in and opens the New Profile sheet; letting go
-/// earlier springs back. With Reduce Motion the page fades in over the sidebar instead.
+/// brings in a "New Profile" page from the right edge: a colourless "+" tile whose lime border
+/// draws itself around as you pull, with a trackpad tick every eighth of the way. When the border
+/// closes (the commit point) the tile fills with lime and a stronger double pulse plays; pulling
+/// back un-fills it with one tick. Letting go there slides the page in and opens the New Profile
+/// sheet; letting go earlier springs back. With Reduce Motion the page fades in over the sidebar
+/// and the stages cross-fade.
 private struct ProfilePager: ViewModifier {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -32,9 +34,11 @@ private struct ProfilePager: ViewModifier {
     @State private var gesture: SwipeGesture?
     /// The gesture's start, held back until its first movement shows which way it goes.
     @State private var heldStart: [NSEvent] = []
+    /// Last border step (0…borderSteps) that played a tick, so each step ticks once per pass.
+    @State private var tickedStep = 0
 
     /// Pull needed to commit, as a share of the sidebar width.
-    private var commitDistance: CGFloat { max(width * 0.4, 80) }
+    private var commitDistance: CGFloat { max(width * 0.6, 110) }
     private var progress: Double { Double(min(pull / commitDistance, 1)) }
 
     func body(content: Content) -> some View {
@@ -164,10 +168,8 @@ private struct ProfilePager: ViewModifier {
             pull = -t
             offset = reduceMotion ? 0 : -revealOffset(pull)
             let nowArmed = pull >= commitDistance
-            if nowArmed != armed {
-                NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
-                armed = nowArmed
-            }
+            playHaptics(nowArmed: nowArmed)
+            armed = nowArmed
             return
         }
         pull = 0; armed = false
@@ -180,6 +182,31 @@ private struct ProfilePager: ViewModifier {
         }
     }
 
+    /// The border is drawn in this many steps; each one ticks as it is reached.
+    private static let borderSteps = 8
+
+    /// A tick each time the border passes a new eighth (once per step until you pull back below
+    /// it), a firm double pulse when it closes and the tile fills, one tick when it un-fills.
+    private func playHaptics(nowArmed: Bool) {
+        let performer = NSHapticFeedbackManager.defaultPerformer
+        if nowArmed && !armed {
+            tickedStep = Self.borderSteps
+            performer.perform(.levelChange, performanceTime: .now)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                performer.perform(.generic, performanceTime: .now)
+            }
+            return
+        }
+        if !nowArmed && armed {
+            performer.perform(.alignment, performanceTime: .now)
+        }
+        let step = min(Int(progress * Double(Self.borderSteps)), Self.borderSteps - 1)
+        if step > tickedStep {
+            performer.perform(.alignment, performanceTime: .now)
+        }
+        tickedStep = step
+    }
+
     /// 1:1 up to the full sidebar width, damped beyond it.
     private func revealOffset(_ r: CGFloat) -> CGFloat {
         r <= width ? r : width + 40 * (1 - exp(-(r - width) / 120))
@@ -189,6 +216,7 @@ private struct ProfilePager: ViewModifier {
         withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.35, dampingFraction: 0.8)) {
             offset = 0; pull = 0; armed = false
         }
+        tickedStep = 0
     }
 
     private func finish(translation t: CGFloat) {
@@ -196,7 +224,7 @@ private struct ProfilePager: ViewModifier {
             // Slide the page fully in, then open the sheet and put the sidebar back underneath it.
             let land = {
                 model.showNewProfile = true
-                offset = 0; pull = 0; armed = false
+                offset = 0; pull = 0; armed = false; tickedStep = 0
             }
             if reduceMotion { land(); return }
             withAnimation(.spring(response: 0.3, dampingFraction: 0.9)) { offset = -width } completion: { land() }
@@ -223,8 +251,9 @@ extension View {
     func profilePager() -> some View { modifier(ProfilePager()) }
 }
 
-/// The page that slides in from the right when swiping past the last profile: a "+" tile that
-/// grows with the pull and turns lime once letting go would open the New Profile sheet.
+/// The page that slides in from the right when swiping past the last profile. The "+" tile
+/// starts colourless; a lime border draws clockwise from the top centre as `progress` goes
+/// 0 → 1, and once it closes (`armed`) the tile fills with lime and the "+" turns dark.
 struct NewProfilePage: View {
     let progress: Double
     let armed: Bool
@@ -232,17 +261,25 @@ struct NewProfilePage: View {
 
     var body: some View {
         let tile = Brand.Metrics.newProfileTile
+        let shape = TileOutline(cornerRadius: tile * 0.28)
+        let line: CGFloat = 2.5
         VStack(spacing: 10) {
             Image(systemName: "plus")
                 .font(.system(size: tile * 0.42, weight: .semibold))
-                .foregroundStyle(armed ? AnyShapeStyle(Brand.selectionText) : AnyShapeStyle(.secondary))
+                .foregroundStyle(armed ? AnyShapeStyle(Color.black.opacity(0.82)) : AnyShapeStyle(.secondary))
                 .frame(width: tile, height: tile)
-                .background(RoundedRectangle(cornerRadius: tile * 0.28, style: .continuous)
-                    .fill(armed ? AnyShapeStyle(Brand.selection.opacity(0.22)) : AnyShapeStyle(Brand.iconTile)))
-                .overlay(RoundedRectangle(cornerRadius: tile * 0.28, style: .continuous)
-                    .strokeBorder(Brand.selection.opacity(armed ? 0.8 : 0), lineWidth: 1.5))
-                .scaleEffect(armed || reduceMotion ? 1 : 0.6 + 0.3 * progress)
-                .opacity(armed ? 1 : 0.35 + 0.65 * progress)
+                // The fill springs in when the border closes.
+                .background(shape.fill(Brand.selection)
+                    .scaleEffect(armed || reduceMotion ? 1 : 0.4)
+                    .opacity(armed ? 1 : 0))
+                // A faint neutral outline, so the tile is there before any colour.
+                .overlay(shape.inset(by: line / 2).stroke(.secondary.opacity(0.35), lineWidth: 1))
+                // The lime border, drawn as far as the pull has gone (faded in with Reduce Motion).
+                .overlay(shape.inset(by: line / 2)
+                    .trim(from: 0, to: reduceMotion ? 1 : progress)
+                    .stroke(Brand.selection, style: StrokeStyle(lineWidth: line, lineCap: .round))
+                    .opacity(reduceMotion ? progress : 1))
+                .scaleEffect(reduceMotion ? 1 : 0.85 + 0.15 * progress)
             // The label shows once the revealed strip is wide enough for it; until then an
             // empty slot of the same height keeps the tile from jumping.
             ViewThatFits(in: .horizontal) {
@@ -252,7 +289,7 @@ struct NewProfilePage: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(reduceMotion ? AnyShapeStyle(.background) : AnyShapeStyle(.clear))
-        .animation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.6), value: armed)
+        .animation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.22, dampingFraction: 0.65), value: armed)
         .accessibilityHidden(true)
     }
 
@@ -262,6 +299,30 @@ struct NewProfilePage: View {
             .foregroundStyle(armed ? AnyShapeStyle(Brand.selectionText) : AnyShapeStyle(.secondary))
             .opacity(min(progress * 1.5, 1))
             .lineLimit(1).fixedSize()
+    }
+}
+
+/// A rounded rectangle whose path starts at the top centre and runs clockwise, so trimming it
+/// draws the border around from the top like a progress ring.
+struct TileOutline: InsettableShape {
+    var cornerRadius: CGFloat
+    var insetAmount: CGFloat = 0
+
+    func path(in rect: CGRect) -> Path {
+        let r = rect.insetBy(dx: insetAmount, dy: insetAmount)
+        let c = max(min(cornerRadius - insetAmount, r.width / 2, r.height / 2), 0)
+        var p = Path()
+        p.move(to: CGPoint(x: r.midX, y: r.minY))
+        p.addArc(tangent1End: CGPoint(x: r.maxX, y: r.minY), tangent2End: CGPoint(x: r.maxX, y: r.maxY), radius: c)
+        p.addArc(tangent1End: CGPoint(x: r.maxX, y: r.maxY), tangent2End: CGPoint(x: r.minX, y: r.maxY), radius: c)
+        p.addArc(tangent1End: CGPoint(x: r.minX, y: r.maxY), tangent2End: CGPoint(x: r.minX, y: r.minY), radius: c)
+        p.addArc(tangent1End: CGPoint(x: r.minX, y: r.minY), tangent2End: CGPoint(x: r.maxX, y: r.minY), radius: c)
+        p.closeSubpath()
+        return p
+    }
+
+    func inset(by amount: CGFloat) -> TileOutline {
+        var s = self; s.insetAmount += amount; return s
     }
 }
 
