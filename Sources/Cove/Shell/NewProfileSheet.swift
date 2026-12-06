@@ -13,9 +13,11 @@ struct NewProfileSheet: View {
     @AppStorage("newProfileStartNow") private var startNow = true
 
     private var trimmed: String { name.trimmingCharacters(in: .whitespaces) }
+    /// What Colima will call it: always lowercase.
+    private var profileName: String { AppModel.colimaProfileName(name) }
     private var validation: String? {
-        if model.profiles.contains(where: { $0.name == trimmed }) {
-            return "A profile named “\(ColimaProfile.displayName(for: trimmed))” already exists."
+        if model.profiles.contains(where: { $0.name == profileName }) {
+            return "A profile named “\(ColimaProfile.displayName(for: profileName))” already exists."
         }
         return AppModel.isValidProfileName(trimmed) ? nil : "Use letters, numbers, “-” or “_”, starting with a letter or number."
     }
@@ -38,8 +40,11 @@ struct NewProfileSheet: View {
                     Group {
                         if touched, !trimmed.isEmpty, let validation {
                             Label(validation, systemImage: "exclamationmark.circle.fill").foregroundStyle(.red)
+                        } else if profileName != trimmed {
+                            Text("Colima names profiles in lowercase, so this one will be “\(profileName)”.")
+                                .foregroundStyle(.secondary)
                         } else {
-                            Text("Use letters, numbers, “-” or “_”.").foregroundStyle(.secondary)
+                            Text("Use lowercase letters, numbers, “-” or “_”.").foregroundStyle(.secondary)
                         }
                     }
                     .font(Brand.Typography.fieldNote)
@@ -70,7 +75,7 @@ struct NewProfileSheet: View {
 
     private func create() {
         guard canCreate else { touched = true; return }
-        model.prepareNewProfile(trimmed, options: draft.createOptions, startNow: startNow)
+        model.prepareNewProfile(profileName, options: draft.createOptions, startNow: startNow)
         dismiss()
     }
 }

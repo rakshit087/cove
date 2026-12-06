@@ -142,9 +142,16 @@ final class AppModel {
         name.count <= 40 && name.range(of: "^[a-zA-Z0-9][a-zA-Z0-9_-]*$", options: .regularExpression) != nil
     }
 
+    /// The name Colima gives a profile: it lowercases what it is given (`colima start Dev`
+    /// creates and lists "dev"), so Cove uses the lowercase name from the start.
+    static func colimaProfileName(_ name: String) -> String {
+        name.trimmingCharacters(in: .whitespaces).lowercased()
+    }
+
     /// Selects `name` as a new profile with `options`. Nothing is created yet: the VM is made
     /// when the user starts it (or right away when `startNow`).
     func prepareNewProfile(_ name: String, options: ColimaStartOptions? = nil, startNow: Bool = false) {
+        let name = Self.colimaProfileName(name)
         selectedProfile = name
         newProfileName = name
         newProfileOptions = options
@@ -221,8 +228,14 @@ final class AppModel {
             return
         }
 
-        if let pending = newProfileName, profiles.contains(where: { $0.name == pending }) {
+        if let pending = newProfileName,
+           let created = profiles.first(where: { $0.name.caseInsensitiveCompare(pending) == .orderedSame }) {
             newProfileName = nil; newProfileOptions = nil
+            // Follow the name Colima actually gave it, should it differ in case.
+            if selectedProfile == pending, created.name != pending, transition == nil {
+                selectedProfile = created.name
+                return  // didSet triggers another refresh
+            }
         }
         if !profiles.isEmpty, currentProfile == nil, transition == nil, selectedProfile != newProfileName {
             selectedProfile = profiles[0].name
