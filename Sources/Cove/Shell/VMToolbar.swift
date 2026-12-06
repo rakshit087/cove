@@ -28,6 +28,11 @@ struct ProfilePicker: View {
                 .keyboardShortcut("n", modifiers: [.command, .shift])
             Button { model.showEditProfile = true } label: { Label("Edit Profile…", systemImage: "slider.horizontal.3") }
                 .disabled(!model.canEditProfile)
+            Divider()
+            Button(role: .destructive) { model.requestDelete() } label: {
+                Label("Delete Profile…", systemImage: "trash")
+            }
+            .disabled(!model.canDeleteProfile)
         } label: {
             // A toolbar menu keeps only one image and the title of its label, so the llama is
             // a still image (no pulse here; the power button shows the spinner).
@@ -114,7 +119,7 @@ struct VMPowerControl: View {
         Button(role: .destructive) { model.requestDelete() } label: {
             Label("Delete Profile…", systemImage: "trash")
         }
-        .disabled(model.currentProfile == nil)
+        .disabled(!model.canDeleteProfile)
     }
 }
 

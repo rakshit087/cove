@@ -50,6 +50,8 @@ struct CoveApp: App {
                 Button("Edit Profile…") { model.showEditProfile = true }
                     .keyboardShortcut(",", modifiers: [.command, .option])
                     .disabled(!model.canEditProfile)
+                Button("Delete Profile…") { model.requestDelete() }
+                    .disabled(!model.canDeleteProfile)
                 Divider()
                 Button("Start") { model.start() }
                     .keyboardShortcut("s", modifiers: [.command, .option])

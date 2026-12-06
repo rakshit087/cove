@@ -61,11 +61,30 @@ struct ContentView: View {
         }
         .confirmationDialog("Delete profile \u{201C}\(ColimaProfile.displayName(for: model.pendingDelete ?? ""))\u{201D}?",
                             isPresented: deletePresented, titleVisibility: .visible) {
-            Button("Delete Profile", role: .destructive) { model.confirmDelete() }
+            Button(deletingRunning ? "Stop and Delete Profile" : "Delete Profile", role: .destructive) {
+                model.confirmDelete()
+            }
+            Button("Delete Profile and Its Data", role: .destructive) { model.confirmDelete(data: true) }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This removes the VM with all its containers, images and volumes. This cannot be undone.")
+            Text(deleteMessage)
         }
+    }
+
+    /// The profile awaiting delete confirmation is the selected one and its VM is up.
+    private var deletingRunning: Bool {
+        model.pendingDelete == model.selectedProfile && (model.vmState == .running || model.vmState == .stuck)
+    }
+
+    private var deleteMessage: String {
+        var lines: [String] = []
+        if deletingRunning { lines.append("The VM is running. Cove stops it first.") }
+        lines.append("Delete Profile removes the VM and its settings. Its images, containers and volumes are kept "
+                     + "and come back if you create a profile with the same name.")
+        lines.append("Delete Profile and Its Data removes those too.")
+        if model.profiles.count == 1 { lines.append("This is your only profile.") }
+        lines.append("This cannot be undone.")
+        return lines.joined(separator: "\n\n")
     }
 
     /// A profile switch between a running and a stopped VM cross-fades the screen.

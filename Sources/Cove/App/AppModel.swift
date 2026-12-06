@@ -108,10 +108,11 @@ final class AppModel {
         }
         // Dev aid: open on a given screen, e.g. COVE_SCREEN=kubernetes.
         if let screen = env["COVE_SCREEN"], let item = SidebarItem(rawValue: screen) { model.selection = item }
-        // Dev aid: open a profile sheet on launch, COVE_SHEET=new or COVE_SHEET=edit.
+        // Dev aid: open a profile sheet on launch, COVE_SHEET=new, edit or delete.
         switch env["COVE_SHEET"] {
         case "new": model.showNewProfile = true
         case "edit": model.showEditProfile = true
+        case "delete": model.pendingDelete = model.selectedProfile
         default: break
         }
         DevSnapshot.scheduleIfRequested()
@@ -422,16 +423,26 @@ final class AppModel {
         }
     }
 
-    func requestDelete() { pendingDelete = selectedProfile }
+    /// Deleting needs a created profile and no lifecycle action in flight. A running VM can be
+    /// deleted too: the confirmation says it is stopped first.
+    var canDeleteProfile: Bool {
+        currentProfile != nil && !vmState.isBusy && vmState != .notInstalled && transition == nil
+    }
 
-    func confirmDelete() {
+    func requestDelete() {
+        guard canDeleteProfile else { return }
+        pendingDelete = selectedProfile
+    }
+
+    /// Deletes the profile awaiting confirmation. With `data`, its container data goes too.
+    func confirmDelete(data: Bool = false) {
         guard let profile = pendingDelete else { return }
         pendingDelete = nil
         guard transition == nil else { return }
         begin(.stopping)
         Task {
             do {
-                try await colima.delete(profile: profile)
+                try await colima.delete(profile: profile, data: data)
             } catch {
                 report(error)
             }
