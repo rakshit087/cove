@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- An original llama bust in profile, facing right: two upright ears, a wool tuft on the
+       forehead, a short round snout, a long neck that runs off the bottom edge, and a cut-out
+       eye. Lime at the ears to teal at the chest. -->
+  <defs>
+    <linearGradient id="body" x1="0.8" y1="0" x2="0.2" y2="1">
+      <stop offset="0" stop-color="#E8FF66"/>
+      <stop offset="0.5" stop-color="#62DE5C"/>
+      <stop offset="1" stop-color="#0BB5B0"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#body)" fill-rule="evenodd" d="
+    M 230 1024
+    C 255 870, 320 720, 330 580
+    C 335 470, 345 390, 392 318
+    C 372 240, 368 160, 402 112
+    C 438 146, 458 214, 468 268
+    C 480 236, 502 158, 546 108
+    C 576 158, 578 226, 570 282
+    C 600 258, 642 266, 650 300
+    C 684 294, 716 318, 710 350
+    C 764 362, 816 394, 818 442
+    C 822 490, 780 514, 720 514
+    C 660 514, 612 532, 594 592
+    C 582 700, 640 880, 720 1024
+    Z
+    M 537 398 a 38 38 0 1 0 76 0 a 38 38 0 1 0 -76 0 Z"/>
+</svg>

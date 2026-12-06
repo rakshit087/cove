@@ -3,6 +3,7 @@
   <h1>Cove</h1>
   <p><strong>A native macOS app for <a href="https://github.com/abiosoft/colima">Colima</a>.</strong><br>
   Start and stop your VMs, and manage containers, images, volumes, networks and Kubernetes, from a real Mac window and the menu bar.</p>
+  <p><a href="https://rakshit087.github.io/cove/">Website</a> · <a href="https://github.com/rakshit087/cove/releases/latest">Download</a> · <a href="#install">Homebrew</a></p>
 
   <p>
     <a href="https://github.com/rakshit087/cove/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/rakshit087/cove?sort=semver&color=7ED957"></a>
