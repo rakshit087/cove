@@ -6,6 +6,7 @@ struct CoveApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var model = AppModel.live()
     @AppStorage("showMenuBarIcon") private var showMenuBarIcon = true
+    @State private var menuContainers = MenuBarContainers()
 
     var body: some Scene {
         WindowGroup("Cove", id: "main") {
@@ -62,14 +63,15 @@ struct CoveApp: App {
             }
         }
 
+        // A native menu, in system colours (no lime).
         MenuBarExtra(isInserted: $showMenuBarIcon) {
-            MenuBarView()
+            MenuBarMenu(store: menuContainers)
                 .environment(model)
-                .tint(Brand.accent)
         } label: {
             MenuBarLabel(state: model.vmState)
+                .task { menuContainers.start(model) }
         }
-        .menuBarExtraStyle(.window)
+        .menuBarExtraStyle(.menu)
 
         Settings {
             SettingsView()

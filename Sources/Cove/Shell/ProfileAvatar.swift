@@ -246,6 +246,14 @@ enum ProfileAvatarSheet {
         let sheet = HStack(spacing: 0) {
             ForEach([ColorScheme.dark, .light], id: \.self) { scheme in
                 VStack(alignment: .leading, spacing: 14) {
+                    HStack(spacing: 14) {
+                        Text("menu bar").frame(width: 70, alignment: .leading)
+                        ForEach([MenuBarGlyph.State.running, .busy, .idle], id: \.self) { g in
+                            Image(nsImage: MenuBarGlyph.image(g)).renderingMode(.template)
+                            Image(nsImage: MenuBarGlyph.image(g)).renderingMode(.template)
+                                .resizable().interpolation(.high).frame(width: 54, height: 54)
+                        }
+                    }
                     ForEach(names, id: \.self) { n in
                         HStack(spacing: 14) {
                             Text(n).frame(width: 70, alignment: .leading)
