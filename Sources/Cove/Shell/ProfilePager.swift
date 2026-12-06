@@ -27,15 +27,10 @@ private struct ProfilePager: ViewModifier {
     @State private var armed = false
     @State private var offset: CGFloat = 0
     @State private var width: CGFloat = 220
-    @State private var accumulated: CGFloat = 0
     @State private var monitor: Any?
-    @State private var frameInWindow: CGRect = .zero
-    /// Where the current trackpad gesture over the sidebar stands; nil when there is none.
-    @State private var gesture: SwipeGesture?
-    /// The gesture's start, held back until its first movement shows which way it goes.
-    @State private var heldStart: [NSEvent] = []
-    /// Last border step (0…borderSteps) that played a tick, so each step ticks once per pass.
-    @State private var tickedStep = 0
+    /// Bookkeeping for the gesture in progress. A plain object, so updating it on every scroll
+    /// event does not make SwiftUI redraw the sidebar; only `offset`, `pull` and `armed` do.
+    @State private var tracking = SwipeTracking()
 
     /// Pull needed to commit, as a share of the sidebar width.
     private var commitDistance: CGFloat { max(width * 0.6, 110) }
@@ -43,26 +38,24 @@ private struct ProfilePager: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            // Offset only: fading the glass sidebar made it re-render and flash at both ends.
             .offset(x: offset)
-            // Fade only while paging between profiles; the New Profile reveal slides, Arc-like.
-            .opacity(pull > 0 ? 1 : 1 - min(abs(offset) / max(width, 1), 1) * 0.5)
             // The page fills the strip the content has uncovered at the right edge, so the tile
             // stays centred in view as it slides in; with Reduce Motion it covers the sidebar.
             .overlay(alignment: .trailing) {
-                if pull > 0 || armed {
-                    NewProfilePage(progress: progress, armed: armed, reduceMotion: reduceMotion)
-                        .frame(width: reduceMotion ? width : max(-offset, 0))
-                        .opacity(reduceMotion ? progress : 1)
-                        .allowsHitTesting(false)
-                }
+                // Always mounted (hidden at rest), so it is not rebuilt as each swipe starts.
+                NewProfilePage(progress: progress, armed: armed, reduceMotion: reduceMotion)
+                    .frame(width: reduceMotion ? width : max(-offset, 0))
+                    .opacity(reduceMotion ? progress : (pull > 0 || armed ? 1 : 0))
+                    .allowsHitTesting(false)
             }
             .clipped()
             .background {
                 GeometryReader { geo in
                     Color.clear
-                        .onAppear { width = geo.size.width; frameInWindow = geo.frame(in: .global); peekForScreenshots() }
+                        .onAppear { width = geo.size.width; tracking.frameInWindow = geo.frame(in: .global); peekForScreenshots() }
                         .onChange(of: geo.size.width) { _, w in width = w }
-                        .onChange(of: geo.frame(in: .global)) { _, f in frameInWindow = f }
+                        .onChange(of: geo.frame(in: .global)) { _, f in tracking.frameInWindow = f }
                 }
             }
             .onAppear(perform: install)
@@ -101,55 +94,55 @@ private struct ProfilePager: ViewModifier {
         let p = event.locationInWindow
         let h = window.contentView?.bounds.height ?? 0
         let point = CGPoint(x: p.x, y: h - p.y)
-        swipeLog?.info("phase=\(event.phase.rawValue, privacy: .public) mom=\(event.momentumPhase.rawValue, privacy: .public) dx=\(event.scrollingDeltaX, privacy: .public) dy=\(event.scrollingDeltaY, privacy: .public) gesture=\(String(describing: gesture), privacy: .public) pull=\(pull, privacy: .public)")
+        swipeLog?.info("phase=\(event.phase.rawValue, privacy: .public) mom=\(event.momentumPhase.rawValue, privacy: .public) dx=\(event.scrollingDeltaX, privacy: .public) dy=\(event.scrollingDeltaY, privacy: .public) gesture=\(String(describing: tracking.gesture), privacy: .public) pull=\(pull, privacy: .public)")
 
         // Momentum after a swipe we own: swallow it so the list does not scroll on.
         if event.phase == [] {
-            return event.momentumPhase != [] && gesture == .claimed
+            return event.momentumPhase != [] && tracking.gesture == .claimed
         }
         switch event.phase {
         case .mayBegin, .began:
-            if event.phase == .mayBegin || gesture == nil || gesture == .passing {
-                guard frameInWindow.contains(point), event.hasPreciseScrollingDeltas else { gesture = nil; return false }
-                gesture = .undecided
-                accumulated = 0
-                heldStart.append(event)
+            if event.phase == .mayBegin || tracking.gesture == nil || tracking.gesture == .passing {
+                guard tracking.frameInWindow.contains(point), event.hasPreciseScrollingDeltas else { tracking.gesture = nil; return false }
+                tracking.gesture = .undecided
+                tracking.accumulated = 0
+                tracking.heldStart.append(event)
                 return true
             }
-            heldStart.append(event)
+            tracking.heldStart.append(event)
             return true
         case .changed:
-            switch gesture {
+            switch tracking.gesture {
             case .undecided?:
                 let dx = abs(event.scrollingDeltaX), dy = abs(event.scrollingDeltaY)
                 if dx == 0 && dy == 0 { return true }
                 if dx > dy {
-                    gesture = .claimed
-                    heldStart.removeAll()
+                    tracking.gesture = .claimed
+                    tracking.heldStart.removeAll()
                 } else {
                     // Vertical: give the list the start it missed, then let the gesture through.
-                    gesture = .passing
-                    for e in heldStart { window.sendEvent(e) }
-                    heldStart.removeAll()
+                    tracking.gesture = .passing
+                    for e in tracking.heldStart { window.sendEvent(e) }
+                    tracking.heldStart.removeAll()
                     return false
                 }
             case .claimed?: break
             default: return false
             }
-            accumulated += event.scrollingDeltaX
-            track(accumulated)
+            tracking.accumulated += event.scrollingDeltaX
+            track(tracking.accumulated)
             return true
         default: // ended, cancelled
-            let was = gesture
-            gesture = nil
-            heldStart.removeAll()
+            let was = tracking.gesture
+            tracking.gesture = nil
+            tracking.heldStart.removeAll()
             switch was {
             case .claimed?:
-                finish(translation: accumulated)
-                accumulated = 0
+                finish(translation: tracking.accumulated)
+                tracking.accumulated = 0
                 // Keep swallowing the momentum that follows this swipe.
-                gesture = .claimed
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { if gesture == .claimed { gesture = nil } }
+                tracking.gesture = .claimed
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { if tracking.gesture == .claimed { tracking.gesture = nil } }
                 return true
             case .undecided?: return true
             default: return false
@@ -190,7 +183,7 @@ private struct ProfilePager: ViewModifier {
     private func playHaptics(nowArmed: Bool) {
         let performer = NSHapticFeedbackManager.defaultPerformer
         if nowArmed && !armed {
-            tickedStep = Self.borderSteps
+            tracking.tickedStep = Self.borderSteps
             performer.perform(.levelChange, performanceTime: .now)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
                 performer.perform(.generic, performanceTime: .now)
@@ -201,10 +194,10 @@ private struct ProfilePager: ViewModifier {
             performer.perform(.alignment, performanceTime: .now)
         }
         let step = min(Int(progress * Double(Self.borderSteps)), Self.borderSteps - 1)
-        if step > tickedStep {
+        if step > tracking.tickedStep {
             performer.perform(.alignment, performanceTime: .now)
         }
-        tickedStep = step
+        tracking.tickedStep = step
     }
 
     /// 1:1 up to the full sidebar width, damped beyond it.
@@ -216,28 +209,26 @@ private struct ProfilePager: ViewModifier {
         withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.35, dampingFraction: 0.8)) {
             offset = 0; pull = 0; armed = false
         }
-        tickedStep = 0
+        tracking.tickedStep = 0
     }
 
     private func finish(translation t: CGFloat) {
         if armed {
-            // Slide the page fully in, then open the sheet and put the sidebar back underneath it.
-            let land = {
-                model.showNewProfile = true
-                offset = 0; pull = 0; armed = false; tickedStep = 0
-            }
-            if reduceMotion { land(); return }
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.9)) { offset = -width } completion: { land() }
+            // Open the sheet and let the sidebar spring back underneath it in the same moment.
+            model.showNewProfile = true
+            springBack()
             return
         }
         if pull > 0 { springBack(); return }
         let threshold = width * 0.28
         let step = t > threshold ? -1 : (t < -threshold ? 1 : 0)
-        guard step != 0, model.selectAdjacentProfile(step) else { springBack(); return }
-        if reduceMotion { offset = 0; return }
-        // Slide the old content off, drop the new one in from the opposite side.
+        guard step != 0, step > 0 ? hasNext : hasPrev else { springBack(); return }
+        if reduceMotion { model.selectAdjacentProfile(step); offset = 0; return }
+        // Slide the old content off, switch while it is out of view, then drop the new one in
+        // from the opposite side.
         let out: CGFloat = step > 0 ? -width : width
         withAnimation(.easeIn(duration: 0.12)) { offset = out } completion: {
+            model.selectAdjacentProfile(step)
             offset = -out
             withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { offset = 0 }
         }
@@ -245,6 +236,18 @@ private struct ProfilePager: ViewModifier {
 }
 
 private enum SwipeGesture { case undecided, claimed, passing }
+
+private final class SwipeTracking {
+    var accumulated: CGFloat = 0
+    /// Where the current trackpad gesture over the sidebar stands; nil when there is none.
+    var gesture: SwipeGesture?
+    /// The gesture's start, held back until its first movement shows which way it goes.
+    var heldStart: [NSEvent] = []
+    /// Last border step (0…borderSteps) that played a tick, so each step ticks once per pass.
+    var tickedStep = 0
+    /// The sidebar's frame in window coordinates (top-left origin).
+    var frameInWindow: CGRect = .zero
+}
 
 extension View {
     /// Two-finger swipe paging between Colima profiles (Arc "Spaces" style).
