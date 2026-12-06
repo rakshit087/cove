@@ -333,6 +333,8 @@ struct TileOutline: InsettableShape {
 /// colour shows whether the VM is running. Click to switch.
 struct ProfileDots: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let names = model.profileNames
@@ -342,7 +344,7 @@ struct ProfileDots: View {
                     let selected = name == model.selectedProfile
                     Button { withAnimation(.snappy) { _ = model.selectProfile(at: index) } } label: {
                         Capsule()
-                            .fill(dotFill(for: name).opacity(selected ? 1 : 0.45))
+                            .fill(selected ? activeColor(for: name) : Color.gray.opacity(0.45))
                             .frame(width: selected ? 18 : 8, height: 8)
                             .frame(minHeight: 16)
                             .contentShape(Rectangle())
@@ -354,14 +356,15 @@ struct ProfileDots: View {
                 }
             }
             .frame(maxWidth: .infinity)
+            // Swipes change the profile without an animation of their own.
+            .animation(reduceMotion ? nil : .snappy, value: model.selectedProfile)
         }
     }
 
-    /// Each dot carries its profile's llama colours, grey when that profile is stopped.
-    private func dotFill(for name: String) -> AnyShapeStyle {
-        guard model.avatarStatus(for: name) != .stopped else { return AnyShapeStyle(Color.gray) }
+    /// The active pill is flat, in its profile's llama colour: the light end of the pair on a
+    /// dark sidebar, the deep end on a light one, where the light end would wash out.
+    private func activeColor(for name: String) -> Color {
         let p = ProfileAvatarStyle.forProfile(name).palette
-        return AnyShapeStyle(LinearGradient(colors: [Color(hex: p.light), Color(hex: p.deep)],
-                                            startPoint: .leading, endPoint: .trailing))
+        return Color(hex: colorScheme == .dark ? p.light : p.deep)
     }
 }
