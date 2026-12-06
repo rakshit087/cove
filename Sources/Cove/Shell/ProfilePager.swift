@@ -342,7 +342,7 @@ struct ProfileDots: View {
                     let selected = name == model.selectedProfile
                     Button { withAnimation(.snappy) { _ = model.selectProfile(at: index) } } label: {
                         Capsule()
-                            .fill(color(for: name).opacity(selected ? 1 : 0.45))
+                            .fill(dotFill(for: name).opacity(selected ? 1 : 0.45))
                             .frame(width: selected ? 18 : 8, height: 8)
                             .frame(minHeight: 16)
                             .contentShape(Rectangle())
@@ -357,7 +357,11 @@ struct ProfileDots: View {
         }
     }
 
-    private func color(for name: String) -> Color {
-        model.profiles.first { $0.name == name }?.isRunning == true ? Brand.running : .gray
+    /// Each dot carries its profile's llama colours, grey when that profile is stopped.
+    private func dotFill(for name: String) -> AnyShapeStyle {
+        guard model.avatarStatus(for: name) != .stopped else { return AnyShapeStyle(Color.gray) }
+        let p = ProfileAvatarStyle.forProfile(name).palette
+        return AnyShapeStyle(LinearGradient(colors: [Color(hex: p.light), Color(hex: p.deep)],
+                                            startPoint: .leading, endPoint: .trailing))
     }
 }

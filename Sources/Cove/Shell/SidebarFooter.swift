@@ -1,14 +1,15 @@
 import SwiftUI
 import CoveKit
 
-/// Bottom of the sidebar: selected profile, status dot, and its CPU / memory / disk allocation.
+/// Bottom of the sidebar: the selected profile's llama and name, and its CPU / memory / disk allocation.
 struct SidebarFooter: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
-                ColorDot(color: model.vmState.tint)
+                ProfileAvatar(name: model.selectedProfile, status: model.avatarStatus(for: model.selectedProfile))
+                    .accessibilityHidden(true)
                 Text(model.selectedProfileTitle)
                     .font(.callout.weight(.medium))
                     .lineLimit(1)

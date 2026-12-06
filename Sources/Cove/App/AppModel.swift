@@ -110,6 +110,7 @@ final class AppModel {
         default: break
         }
         DevSnapshot.scheduleIfRequested()
+        ProfileAvatarSheet.writeIfRequested()
         model.startPolling()
         return model
     }

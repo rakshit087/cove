@@ -212,6 +212,16 @@ private struct DefaultProfileSetup: View {
     private var defaultIsSelected: Bool { model.selectedProfile == "default" }
 
     var body: some View {
+        VStack(spacing: 14) {
+            if model.vmState != .notInstalled {
+                ProfileAvatar(name: "default", status: model.avatarStatus(for: "default"), size: 44)
+            }
+            content
+        }
+        .frame(maxWidth: 420)
+    }
+
+    @ViewBuilder private var content: some View {
         Group {
             if model.vmState == .notInstalled {
                 install
@@ -230,7 +240,6 @@ private struct DefaultProfileSetup: View {
                 create
             }
         }
-        .frame(maxWidth: 420)
     }
 
     private var create: some View {

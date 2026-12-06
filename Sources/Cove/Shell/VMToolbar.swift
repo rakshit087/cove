@@ -1,8 +1,8 @@
 import SwiftUI
 import CoveKit
 
-/// The profile switcher: a VM glyph, the profile's status dot and its name, so the pill reads
-/// as "which Colima VM" rather than a plain label. The menu lists every profile with its status.
+/// The profile switcher: the profile's llama (its colours and pattern come from its name; grey
+/// when stopped) and its name. The menu lists every profile with its llama.
 struct ProfilePicker: View {
     @Environment(AppModel.self) private var model
 
@@ -15,7 +15,7 @@ struct ProfilePicker: View {
                         Label {
                             Text(ColimaProfile.displayName(for: name))
                         } icon: {
-                            menuDot(for: name)
+                            Image(nsImage: ProfileAvatarImage.make(name, status: model.avatarStatus(for: name)))
                         }
                         .tag(name)
                     }
@@ -29,77 +29,25 @@ struct ProfilePicker: View {
             Button { model.showEditProfile = true } label: { Label("Edit Profile…", systemImage: "slider.horizontal.3") }
                 .disabled(!model.canEditProfile)
         } label: {
-            // A toolbar menu keeps only one image and the title of its label, and tints a
-            // template image with the accent colour, so the glyph and dot are drawn as one image.
+            // A toolbar menu keeps only one image and the title of its label, so the llama is
+            // a still image (no pulse here; the power button shows the spinner).
             Label {
                 Text(model.selectedProfileTitle)
             } icon: {
-                Image(nsImage: ProfileGlyph.image(selectedDotState))
+                Image(nsImage: ProfileAvatarImage.make(model.selectedProfile,
+                                                       status: model.avatarStatus(for: model.selectedProfile),
+                                                       height: 18, trailing: 3))
             }
             .labelStyle(.titleAndIcon)
         }
         .menuIndicator(.visible)
         .help("Colima profile — switch or create")
-        .accessibilityLabel("Colima profile \(model.selectedProfileTitle), \(model.vmState.label)")
+        .accessibilityLabel("Colima profile \(model.selectedProfileTitle) — \(model.vmState.label)")
         .disabled(model.vmState.isBusy)
     }
 
     /// Known profiles, plus the selected one when it has not been created yet.
     private var names: [String] { model.profileNames }
-
-    private var selectedDotState: ProfileGlyph.DotState {
-        switch model.vmState {
-        case .running: .running
-        case .starting, .stopping: .busy
-        case .stuck: .stuck
-        default: .stopped
-        }
-    }
-
-    /// Menu items take an image, so the dot is an SF Symbol: filled lime when running, a hollow
-    /// grey ring otherwise.
-    private func menuDot(for name: String) -> some View {
-        let running = model.profiles.first { $0.name == name }?.isRunning == true
-        return Image(systemName: running ? "circle.fill" : "circle")
-            .symbolRenderingMode(.palette)
-            .foregroundStyle(running ? Brand.running : Color.gray)
-    }
-}
-
-/// The profile pill's image: a server-rack glyph in the secondary label colour, then the status
-/// dot (lime running, amber starting or stopping, red stuck, a hollow ring stopped). Drawn when
-/// shown, so the colours follow light and dark mode.
-enum ProfileGlyph {
-    enum DotState { case running, busy, stuck, stopped }
-
-    static func image(_ state: DotState) -> NSImage {
-        let config = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
-        let rack = NSImage(systemSymbolName: "server.rack", accessibilityDescription: nil)?
-            .withSymbolConfiguration(config)
-        let rackSize = rack?.size ?? NSSize(width: 16, height: 14)
-        let dot: CGFloat = 7, gap: CGFloat = 5, trailing: CGFloat = 3
-        let size = NSSize(width: rackSize.width + gap + dot + trailing, height: max(rackSize.height, 16))
-        let image = NSImage(size: size, flipped: false) { _ in
-            if let rack {
-                let tinted = rack.withSymbolConfiguration(.init(paletteColors: [.secondaryLabelColor])) ?? rack
-                tinted.draw(in: NSRect(x: 0, y: (size.height - rackSize.height) / 2,
-                                       width: rackSize.width, height: rackSize.height))
-            }
-            let r = NSRect(x: rackSize.width + gap, y: (size.height - dot) / 2, width: dot, height: dot)
-            switch state {
-            case .running: NSColor(Brand.running).setFill(); NSBezierPath(ovalIn: r).fill()
-            case .busy: NSColor(Brand.statusWarning).setFill(); NSBezierPath(ovalIn: r).fill()
-            case .stuck: NSColor.systemRed.setFill(); NSBezierPath(ovalIn: r).fill()
-            case .stopped:
-                let ring = NSBezierPath(ovalIn: r.insetBy(dx: 0.75, dy: 0.75))
-                ring.lineWidth = 1.5
-                NSColor.secondaryLabelColor.setStroke(); ring.stroke()
-            }
-            return true
-        }
-        image.isTemplate = false
-        return image
-    }
 }
 
 /// Icon-only Start / Stop button: play when stopped, stop when running, a spinner while it

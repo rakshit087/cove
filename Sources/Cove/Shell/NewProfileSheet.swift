@@ -31,12 +31,18 @@ struct NewProfileSheet: View {
                             systemImage: "plus.circle")
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Name").font(Brand.Typography.fieldLabel)
-                    TextField("Name", text: $name, prompt: Text("dev"))
-                        .labelsHidden()
-                        .textFieldStyle(.roundedBorder)
-                        .controlSize(.large)
-                        .onSubmit(create)
-                        .onChange(of: name) { _, _ in touched = true }
+                    HStack(spacing: 10) {
+                        // The llama this name will get; it changes as you type.
+                        ProfileAvatar(name: profileName.isEmpty ? "dev" : profileName, size: 28)
+                            .opacity(profileName.isEmpty ? 0.5 : 1)
+                            .accessibilityHidden(true)
+                        TextField("Name", text: $name, prompt: Text("dev"))
+                            .labelsHidden()
+                            .textFieldStyle(.roundedBorder)
+                            .controlSize(.large)
+                            .onSubmit(create)
+                            .onChange(of: name) { _, _ in touched = true }
+                    }
                     Group {
                         if touched, !trimmed.isEmpty, let validation {
                             Label(validation, systemImage: "exclamationmark.circle.fill").foregroundStyle(.red)
