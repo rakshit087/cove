@@ -163,8 +163,9 @@ private struct ContainersScreen: View {
             .contextMenu { ContainerContextMenu(container: c, store: store) }
     }
 
-    /// Collapsible group: a header row, then its containers, which slide down from under the
-    /// header one after another as it opens (a plain fade with Reduce Motion).
+    /// Collapsible group: a header row, then its containers in a drawer that grows open below the
+    /// header. Rows never move under the header: the drawer's edge reveals them while they fade
+    /// in one after another; closing fades them together and shuts the drawer.
     private func groupSection(key: String, title: String, systemImage: String,
                               containers: [ContainerSummary]) -> some View {
         let open = expanded(key)
@@ -172,8 +173,10 @@ private struct ContainersScreen: View {
         return VStack(spacing: 0) {
             HStack(spacing: 6) {
                 Button {
-                    withAnimation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.3, dampingFraction: 0.86)) {
-                        open.wrappedValue.toggle()
+                    if reduceMotion {
+                        open.wrappedValue.toggle()  // height changes at once; rows fade (below)
+                    } else {
+                        withAnimation(.spring(response: 0.28, dampingFraction: 0.9)) { open.wrappedValue.toggle() }
                     }
                 } label: {
                     Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
@@ -196,26 +199,30 @@ private struct ContainersScreen: View {
             // Selecting a group shows its containers and added-up stats on the right.
             .onTapGesture { store.selection = ContainersStore.groupSelection(key) }
             .accessibilityAddTraits(selected ? .isSelected : [])
-            .zIndex(1)
 
-            // Rows are inserted one by one (not as a block) so each gets its own staggered spring.
-            ForEach(Array((open.wrappedValue ? containers : []).enumerated()), id: \.element.id) { index, c in
-                row(c, indent: 20)
-                    .transition(rowTransition(index))
+            // The drawer: always laid out, its height clipped to 0 while closed, so the rows stay
+            // put and the drawer's bottom edge reveals them.
+            VStack(spacing: 0) {
+                ForEach(Array(containers.enumerated()), id: \.element.id) { index, c in
+                    row(c, indent: 20)
+                        .opacity(open.wrappedValue ? 1 : 0)
+                        .scaleEffect(open.wrappedValue || reduceMotion ? 1 : 0.98, anchor: .top)
+                        .animation(rowAnimation(index, opening: open.wrappedValue), value: open.wrappedValue)
+                }
             }
+            .frame(height: open.wrappedValue ? nil : 0, alignment: .top)
+            .clipped()
+            .allowsHitTesting(open.wrappedValue)
+            .accessibilityHidden(!open.wrappedValue)
         }
-        // Rows slide out from under the header, not over the group above.
-        .clipped()
     }
 
-    private func rowTransition(_ index: Int) -> AnyTransition {
-        if reduceMotion { return .opacity }
-        let delay = Double(min(index, 6)) * 0.035
-        return .asymmetric(
-            insertion: .move(edge: .top).combined(with: .opacity)
-                .animation(.spring(response: 0.28, dampingFraction: 0.82).delay(delay)),
-            removal: .move(edge: .top).combined(with: .opacity)
-                .animation(.easeIn(duration: 0.16)))
+    /// Opening: each row fades in a little after the one above. Closing: all fade out together,
+    /// quickly. Reduce Motion: a plain fade.
+    private func rowAnimation(_ index: Int, opening: Bool) -> Animation {
+        if reduceMotion { return .easeInOut(duration: 0.15) }
+        if !opening { return .easeOut(duration: 0.12) }
+        return .spring(response: 0.28, dampingFraction: 0.9).delay(Double(min(index, 6)) * 0.025)
     }
 
     private func expanded(_ project: String) -> Binding<Bool> {
