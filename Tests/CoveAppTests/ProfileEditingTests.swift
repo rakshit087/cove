@@ -19,6 +19,18 @@ import Foundation
         }
     }
 
+    /// The switch itself shows the target's last known state: no "Running" moment for a
+    /// stopped profile while the poll runs.
+    @Test func switchingShowsKnownStateAtOnce() async {
+        let (m, _) = model()
+        await m.refresh()
+        #expect(m.vmState == .running)
+        m.selectedProfile = "work"
+        #expect(m.vmState == .stopped)
+        m.selectedProfile = "default"
+        #expect(m.vmState == .running)
+    }
+
     @Test func newProfileStartsWithChosenSettings() async throws {
         let (m, colima) = model()
         await m.refresh()

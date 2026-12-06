@@ -68,8 +68,14 @@ struct ContentView: View {
         }
     }
 
-    @ViewBuilder
+    /// A profile switch between a running and a stopped VM cross-fades the screen.
     private var detail: some View {
+        ZStack { detailContent }
+            .animation(.easeInOut(duration: 0.2), value: model.docker == nil)
+    }
+
+    @ViewBuilder
+    private var detailContent: some View {
         if let docker = model.docker {
             Group {
                 switch model.selection ?? .containers {
