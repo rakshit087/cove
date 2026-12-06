@@ -14,6 +14,9 @@ concurrency:
 
 jobs:
   release:
+    # Off until the Developer ID secrets are set: then set the repository variable
+    # RELEASE_SIGNING to "on". Unsigned releases are made by hand (see docs/RELEASING.md).
+    if: vars.RELEASE_SIGNING == 'on'
     runs-on: macos-26
     # The secrets live in this environment; give it a required reviewer so a release needs a click.
     environment: release

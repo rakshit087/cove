@@ -34,7 +34,16 @@ brew install --cask rakshit087/tap/cove
 
 This also installs Colima if you don't have it. Or download `Cove-<version>.dmg` from the [latest release](https://github.com/rakshit087/cove/releases/latest), open it and drag Cove to Applications. Cove needs Colima (`brew install colima`).
 
-Cove is signed and notarized by Apple, and updates itself: it checks once a day, or choose **Cove → Check for Updates…**.
+> [!NOTE]
+> Cove is not signed by Apple yet, so the first time you open it macOS says it can't check it for malware. Open it once, then go to **System Settings → Privacy & Security** and click **Open Anyway**. Or run this once in a terminal:
+>
+> ```bash
+> xattr -dr com.apple.quarantine /Applications/Cove.app
+> ```
+>
+> Signed and notarized builds will follow.
+
+Cove updates itself: it checks once a day, or choose **Cove → Check for Updates…**. Updates are signed with Cove's own key, so the app only installs updates that come from this project.
 
 ## Features
 
