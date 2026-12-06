@@ -20,7 +20,8 @@
     })();
   </script>
   <style>
-    /* Same type and colours as rakshit087.xyz: paper and ink instead of light and dark.
+    /* Same type and colours as rakshit087.xyz: paper and ink instead of light and dark,
+       after sanrok.studio's grey paper and slate ink.
        The accent is the app's lime. */
     @font-face {
       font-family: "Rethink Sans";
@@ -30,26 +31,26 @@
       src: url("fonts/rethink-sans-latin-wght.woff2") format("woff2-variations");
     }
     :root {
-      --bg: #ece9e2;
-      --ink: #211e18;
-      --prose: #45413a;
-      --muted: #726b60;
-      --faint: #9c9488;
-      --rule: #d6d0c5;
-      --code: #e3dfd6;
+      --bg: #d9d7d2;
+      --ink: #293b3c;
+      --prose: #556261;
+      --muted: #818987;
+      --faint: #9ba09e;
+      --rule: #bfc0bc;
+      --code: #e5e2dd;
       --accent: #5c7d12;        /* the app's accent, dark enough for text on paper */
       --lime: #b6d446;          /* the app's lime */
       --on-lime: #1c2007;
       font-size: 18px;
     }
     html[data-theme="ink"] {
-      --bg: #1e201d;
-      --ink: #ece9e2;
-      --prose: #c9c4b9;
-      --muted: #a39c90;
-      --faint: #7f796f;
-      --rule: #3a3c37;
-      --code: #272a26;
+      --bg: #1d2829;
+      --ink: #d9d7d2;
+      --prose: #afb1ad;
+      --muted: #848886;
+      --faint: #686e6d;
+      --rule: #394242;
+      --code: #253233;
       --accent: #b6d446;
       color-scheme: dark;
     }
@@ -87,7 +88,7 @@
     }
     .theme-toggle:hover { color: var(--ink); }
     .theme-toggle .dot {
-      width: 0.7rem; height: 0.7rem; border-radius: 50%; border: 1px solid currentColor;
+      width: 0.8rem; height: 0.8rem; border-radius: 50%; border: 1px solid currentColor;
       background: linear-gradient(90deg, currentColor 50%, transparent 50%);
     }
 
@@ -137,7 +138,7 @@
       <ul>
         <li><a href="#install">Install</a></li>
         <li><a href="https://github.com/rakshit087/cove">Source</a></li>
-        <li><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch between ink and paper"><span class="dot" aria-hidden="true"></span><span id="theme-label">Ink</span></button></li>
+        <li><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch between ink and paper"><span class="dot" aria-hidden="true"></span></button></li>
       </ul>
     </div>
   </nav>
@@ -184,13 +185,10 @@
 
   <script>
     (() => {
-      const root = document.documentElement, label = document.getElementById("theme-label");
-      const show = () => { label.textContent = root.dataset.theme === "ink" ? "Paper" : "Ink"; };
-      show();
+      const root = document.documentElement;
       document.getElementById("theme-toggle").addEventListener("click", () => {
         root.dataset.theme = root.dataset.theme === "ink" ? "paper" : "ink";
         localStorage.setItem("theme", root.dataset.theme);
-        show();
       });
     })();
     // Link straight to the newest DMG once there is a release.
