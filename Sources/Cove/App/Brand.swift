@@ -108,11 +108,10 @@ enum Brand {
 
 // MARK: - App icon
 
-/// Draws the app icon: a lime cove (a thick arc open to the right, like a bay) holding a
-/// shipping container, on a dark olive tile. Same shapes as the Icon Composer layers in
-/// `Resources/Icon/Cove.icon`, which give the Dock its Default, Dark, Clear and Tinted looks;
-/// this flat copy is for the onboarding screen, the Dock when run unbundled, and the .icns
-/// fallback that `scripts/make-icon.sh` renders.
+/// Draws the app icon: an original llama bust in profile with a lime-to-teal gradient, on a deep
+/// charcoal tile. Same shape as the Icon Composer layer in `Resources/Icon/Cove.icon`, which gives
+/// the Dock its Default, Dark, Clear and Tinted looks; this flat copy is for the onboarding
+/// screen, the Dock when run unbundled, and the .icns fallback that `scripts/make-icon.sh` renders.
 enum AppIconArt {
     /// Icon at `size` points (square).
     static func image(size: CGFloat = 1024) -> NSImage {
@@ -128,40 +127,54 @@ enum AppIconArt {
     /// (824 pt body, 100 pt margin) with no baked-in shadow; the system adds its own.
     private static func draw() {
         let tile = NSBezierPath(roundedRect: NSRect(x: 100, y: 100, width: 824, height: 824), xRadius: 185, yRadius: 185)
-        NSGradient(starting: NSColor(srgbRed: 0.137, green: 0.153, blue: 0.102, alpha: 1),
-                   ending: NSColor(srgbRed: 0.071, green: 0.078, blue: 0.051, alpha: 1))?.draw(in: tile, angle: -90)
+        NSGradient(starting: NSColor(srgbRed: 0.157, green: 0.165, blue: 0.173, alpha: 1),
+                   ending: NSColor(srgbRed: 0.055, green: 0.059, blue: 0.063, alpha: 1))?.draw(in: tile, angle: -90)
 
-        // The glyph is drawn on the full 1024 canvas, like the Icon Composer layers, then
-        // scaled into the tile.
+        // The glyph uses the SVG layer's coordinates (1024 canvas, y down), scaled into the tile
+        // and clipped to it, since the neck runs off the bottom edge.
         NSGraphicsContext.saveGraphicsState()
+        tile.addClip()
         let t = NSAffineTransform()
-        t.translateX(by: 100, yBy: 100)
-        t.scale(by: 824 / 1024)
+        t.translateX(by: 100, yBy: 924)
+        t.scaleX(by: 824 / 1024, yBy: -824 / 1024)
         t.concat()
-        drawCove()
-        drawContainer()
+        drawLlama()
         NSGraphicsContext.restoreGraphicsState()
     }
 
-    /// Thick arc around the centre, open 80° to the right, round ends.
-    private static func drawCove() {
-        let arc = NSBezierPath()
-        arc.appendArc(withCenter: NSPoint(x: 512, y: 512), radius: 250, startAngle: 40, endAngle: 320, clockwise: false)
-        arc.lineWidth = 120
-        arc.lineCapStyle = .round
-        Brand.lime.setStroke()
-        arc.stroke()
-    }
-
-    /// A shipping container seen from the side, with four ribs cut out.
-    private static func drawContainer() {
-        let body = NSBezierPath(roundedRect: NSRect(x: 402, y: 442, width: 220, height: 140), xRadius: 26, yRadius: 26)
-        for x in [CGFloat(439), 483, 527, 571] {
-            body.append(NSBezierPath(rect: NSRect(x: x, y: 470, width: 14, height: 84)))
+    /// The llama from `llama.svg`: ears, a wool tuft, a round snout, a long neck, a cut-out eye.
+    private static func drawLlama() {
+        let p = NSBezierPath()
+        func c(_ x1: CGFloat, _ y1: CGFloat, _ x2: CGFloat, _ y2: CGFloat, _ x: CGFloat, _ y: CGFloat) {
+            p.curve(to: NSPoint(x: x, y: y), controlPoint1: NSPoint(x: x1, y: y1), controlPoint2: NSPoint(x: x2, y: y2))
         }
-        body.windingRule = .evenOdd
-        NSColor(srgbRed: 0xD6 / 255, green: 0xEE / 255, blue: 0x7A / 255, alpha: 1).setFill()
-        body.fill()
+        p.move(to: NSPoint(x: 230, y: 1024))
+        c(255, 870, 320, 720, 330, 580)    // back of the neck
+        c(335, 470, 345, 390, 392, 318)    // back of the head
+        c(372, 240, 368, 160, 402, 112)    // first ear
+        c(438, 146, 458, 214, 468, 268)
+        c(480, 236, 502, 158, 546, 108)    // second ear
+        c(576, 158, 578, 226, 570, 282)
+        c(600, 258, 642, 266, 650, 300)    // wool tuft
+        c(684, 294, 716, 318, 710, 350)
+        c(764, 362, 816, 394, 818, 442)    // snout
+        c(822, 490, 780, 514, 720, 514)
+        c(660, 514, 612, 532, 594, 592)    // chin and throat
+        c(582, 700, 640, 880, 720, 1024)   // front of the neck
+        p.close()
+        p.appendOval(in: NSRect(x: 537, y: 360, width: 76, height: 76))  // eye
+        p.windingRule = .evenOdd
+
+        NSGraphicsContext.saveGraphicsState()
+        p.addClip()
+        let b = p.bounds
+        let colors = [NSColor(srgbRed: 0xE8 / 255, green: 1, blue: 0x66 / 255, alpha: 1),
+                      NSColor(srgbRed: 0x62 / 255, green: 0xDE / 255, blue: 0x5C / 255, alpha: 1),
+                      NSColor(srgbRed: 0x0B / 255, green: 0xB5 / 255, blue: 0xB0 / 255, alpha: 1)]
+        NSGradient(colors: colors, atLocations: [0, 0.5, 1], colorSpace: .sRGB)?
+            .draw(from: NSPoint(x: b.minX + b.width * 0.8, y: b.minY),
+                  to: NSPoint(x: b.minX + b.width * 0.2, y: b.maxY), options: [])
+        NSGraphicsContext.restoreGraphicsState()
     }
 }
 
