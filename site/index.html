@@ -11,8 +11,17 @@
   <link rel="icon" href="llama.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.png">
   <link rel="preload" href="fonts/rethink-sans-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
+  <script>
+    // Ink or paper: the saved choice, else the system's dark or light setting.
+    (() => {
+      const saved = localStorage.getItem("theme");
+      const ink = saved ? saved === "ink" : matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.theme = ink ? "ink" : "paper";
+    })();
+  </script>
   <style>
-    /* Same type and colours as rakshit087.xyz. */
+    /* Same type and colours as rakshit087.xyz: paper and ink instead of light and dark.
+       The accent is the app's lime. */
     @font-face {
       font-family: "Rethink Sans";
       font-style: normal;
@@ -28,8 +37,30 @@
       --faint: #9c9488;
       --rule: #d6d0c5;
       --code: #e3dfd6;
+      --accent: #5c7d12;        /* the app's accent, dark enough for text on paper */
+      --lime: #b6d446;          /* the app's lime */
+      --on-lime: #1c2007;
       font-size: 18px;
     }
+    html[data-theme="ink"] {
+      --bg: #1e201d;
+      --ink: #ece9e2;
+      --prose: #c9c4b9;
+      --muted: #a39c90;
+      --faint: #7f796f;
+      --rule: #3a3c37;
+      --code: #272a26;
+      --accent: #b6d446;
+      color-scheme: dark;
+    }
+    html { background: var(--bg); transition: background-color 0.25s ease; }
+    /* Paper grain, very faint. */
+    body::before {
+      content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 10;
+      opacity: 0.07; mix-blend-mode: multiply;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+    html[data-theme="ink"] body::before { mix-blend-mode: screen; opacity: 0.05; filter: invert(1); }
     * { box-sizing: border-box; }
     body {
       margin: 0;
@@ -41,27 +72,37 @@
     }
     .wrap { max-width: 36rem; margin: 0 auto; padding: 0 1.333rem; }
     a { color: inherit; }
-    .link { text-decoration: underline 1px var(--rule); text-underline-offset: 3px; }
-    .link:hover { text-decoration-color: var(--ink); }
+    .link { text-decoration: underline 1px var(--accent); text-underline-offset: 3px; }
+    .link:hover { color: var(--accent); }
+    a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
 
     nav .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; padding-top: 2.222rem; padding-bottom: 0.444rem; }
     nav .home { font-size: 0.875rem; font-weight: 500; text-decoration: none; }
     nav ul { display: flex; gap: 1.111rem; list-style: none; margin: 0; padding: 0; font-size: 0.875rem; }
     nav ul a { color: var(--muted); text-decoration: none; transition: color 0.15s; }
     nav ul a:hover { color: var(--ink); }
+    .theme-toggle {
+      display: inline-flex; align-items: center; gap: 0.4rem; color: var(--muted);
+      background: none; border: 0; padding: 0; cursor: pointer; font: inherit; line-height: inherit;
+    }
+    .theme-toggle:hover { color: var(--ink); }
+    .theme-toggle .dot {
+      width: 0.7rem; height: 0.7rem; border-radius: 50%; border: 1px solid currentColor;
+      background: linear-gradient(90deg, currentColor 50%, transparent 50%);
+    }
 
-    main.wrap { padding-top: 1.778rem; padding-bottom: 4rem; }
+    main.wrap { padding-top: 2.667rem; padding-bottom: 3rem; }
     .icon { width: 56px; height: 56px; display: block; margin-bottom: 1.333rem; }
     h1 { font-size: 1.125rem; font-weight: 500; line-height: 1.6; max-width: 38ch; margin: 0; }
-    section { margin-top: 2.667rem; }
-    section:first-child { margin-top: 0; }
+    section { margin-top: 2.222rem; padding-top: 2.222rem; border-top: 1px solid var(--rule); }
+    section:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
     h2 { font-size: 0.875rem; font-weight: 600; margin: 0 0 1.333rem; }
     p, li { color: var(--prose); line-height: 1.8; }
     p { margin: 1.111rem 0 0; }
     h2 + p, h2 + ul, h2 + pre { margin-top: 0; }
     ul.plain { margin: 0; padding-left: 1.1rem; }
     ul.plain li { margin-top: 0.5rem; }
-    ul.plain li::marker { color: var(--faint); }
+    ul.plain li::marker { color: var(--accent); }
     .faint { color: var(--faint); font-size: 0.875rem; line-height: 1.7; }
     pre, code { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
     pre {
@@ -69,16 +110,23 @@
       font-size: 0.8rem; line-height: 1.6; color: var(--ink); overflow-x: auto;
     }
     code { font-size: 0.85em; }
-    .icons { display: flex; gap: 1.111rem; margin-top: 1.778rem; }
-    .icons a { color: var(--faint); transition: color 0.15s; }
-    .icons a:hover { color: var(--ink); }
+    .actions { display: flex; flex-wrap: wrap; gap: 0.667rem; margin-top: 1.778rem; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.45rem 0.9rem;
+      border-radius: 4px; font-size: 0.875rem; font-weight: 500; text-decoration: none;
+      border: 1px solid var(--ink); color: var(--ink); transition: background-color 0.15s, color 0.15s;
+    }
+    .btn:hover { background: var(--ink); color: var(--bg); }
+    .btn.primary { background: var(--lime); border-color: var(--lime); color: var(--on-lime); }
+    .btn.primary:hover { filter: brightness(1.06); background: var(--lime); color: var(--on-lime); }
+    footer.wrap { border-top: 1px solid var(--rule); padding-top: 1.333rem; padding-bottom: 2.667rem; color: var(--faint); font-size: 0.75rem; }
     .shot { margin-top: 2.222rem; }
     .shot img { width: 100%; height: auto; display: block; border-radius: 8px; }
 
     @media (max-width: 420px) {
       .wrap { padding: 0 1.111rem; }
       nav .wrap { padding-top: 1.778rem; }
-      main.wrap { padding-top: 1.333rem; padding-bottom: 2.667rem; }
+      main.wrap { padding-top: 2rem; padding-bottom: 2.222rem; }
     }
   </style>
 </head>
@@ -89,6 +137,7 @@
       <ul>
         <li><a href="#install">Install</a></li>
         <li><a href="https://github.com/rakshit087/cove">Source</a></li>
+        <li><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch between ink and paper"><span class="dot" aria-hidden="true"></span><span id="theme-label">Ink</span></button></li>
       </ul>
     </div>
   </nav>
@@ -98,9 +147,9 @@
       <img class="icon" src="icon.png" alt="Cove app icon, a green llama" width="56" height="56">
       <h1>A small Mac app for Colima, so you can see your containers without opening a terminal.</h1>
       <p>I run Docker through <a class="link" href="https://github.com/abiosoft/colima">Colima</a> every day. It works well, but I kept wishing it had a window: somewhere to see what's running, read a log or restart a container without typing commands. So I made Cove. It doesn't replace Colima, it shows you what Colima is already running.</p>
-      <div class="icons">
-        <a href="https://github.com/rakshit087/cove" aria-label="Source on GitHub"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.9 1.2 1.9 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.6 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z"/></svg></a>
-        <a id="download-icon" href="https://github.com/rakshit087/cove/releases/latest" aria-label="Download"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 20h16"/></svg></a>
+      <div class="actions">
+        <a class="btn primary" id="download-icon" href="https://github.com/rakshit087/cove/releases/latest">Download for Mac</a>
+        <a class="btn" href="https://github.com/rakshit087/cove">Source on GitHub ↗</a>
       </div>
       <div class="shot">
         <img src="screenshots/containers-light.png" alt="Cove showing a running container" onerror="this.closest('.shot').remove()">
@@ -131,8 +180,19 @@
       <p class="faint">Swift, SwiftUI, AppKit, Sparkle</p>
     </section>
   </main>
+  <footer class="wrap">MIT licence · Not affiliated with Colima</footer>
 
   <script>
+    (() => {
+      const root = document.documentElement, label = document.getElementById("theme-label");
+      const show = () => { label.textContent = root.dataset.theme === "ink" ? "Paper" : "Ink"; };
+      show();
+      document.getElementById("theme-toggle").addEventListener("click", () => {
+        root.dataset.theme = root.dataset.theme === "ink" ? "paper" : "ink";
+        localStorage.setItem("theme", root.dataset.theme);
+        show();
+      });
+    })();
     // Link straight to the newest DMG once there is a release.
     fetch("https://api.github.com/repos/rakshit087/cove/releases/latest")
       .then(r => r.ok ? r.json() : Promise.reject())
