@@ -115,82 +115,107 @@ private struct ContainersScreen: View {
         store.selection = ids[max(0, min(ids.count - 1, i + step))]
     }
 
-    // No List selection: the system highlight is blue and ignores the app tint. Rows draw the
-    // same soft lime as the sidebar, and ↑ / ↓ move it.
+    // A plain stack in a scroll view, not a List: the List's table view rebuilt its rows when a
+    // group opened or closed, so neither the rows nor the chevron animated. Rows draw the same
+    // soft lime selection as the sidebar, and ↑ / ↓ move it.
     private func containerList(_ layout: ContainerLayout) -> some View {
-        return List {
-            ForEach(layout.groups) { group in
-                groupSection(key: group.project, title: group.project, systemImage: "square.3.layers.3d",
-                             containers: group.containers)
-            }
-            if !layout.standalone.isEmpty {
-                if layout.groups.isEmpty {
-                    ForEach(layout.standalone) { row($0) }
-                } else {
-                    groupSection(key: Self.standaloneKey, title: "Standalone", systemImage: "shippingbox",
-                                 containers: layout.standalone)
+        ScrollView {
+            VStack(spacing: 0) {
+                ForEach(layout.groups) { group in
+                    groupSection(key: group.project, title: group.project, systemImage: "square.3.layers.3d",
+                                 containers: group.containers)
+                }
+                if !layout.standalone.isEmpty {
+                    if layout.groups.isEmpty {
+                        ForEach(layout.standalone) { row($0) }
+                    } else {
+                        groupSection(key: Self.standaloneKey, title: "Standalone", systemImage: "shippingbox",
+                                     containers: layout.standalone)
+                    }
                 }
             }
+            .padding(.vertical, 6)
         }
-        .listStyle(.inset)
-        .listRowSeparator(.hidden)
         .focusable()
         .focusEffectDisabled()
         .onKeyPress(.downArrow) { move(1, in: layout); return .handled }
         .onKeyPress(.upArrow) { move(-1, in: layout); return .handled }
     }
 
-
     /// Collapse key for the standalone group; NUL keeps it apart from any compose project name.
     private static let standaloneKey = "\u{0}standalone"
 
-    private func row(_ c: ContainerSummary) -> some View {
+    /// Content inset of a row from the list's edges; the selection pill sits 6 pt in.
+    private static let rowInset: CGFloat = 16
+    /// Extra space above and below each row, matching the spacing the old List had.
+    private static let rowGap: CGFloat = 4
+
+    private func row(_ c: ContainerSummary, indent: CGFloat = 0) -> some View {
         ContainerRow(container: c, isBusy: store.busy.contains(c.id), isSelected: store.selection == c.id,
                      onToggle: { store.toggle(c) }, onDelete: { store.confirmDelete([c]) })
+            .padding(.leading, Self.rowInset + indent)
+            .padding(.trailing, Self.rowInset)
+            .padding(.vertical, Self.rowGap)
+            .background(SelectionFill(isSelected: store.selection == c.id).padding(.horizontal, 6))
             .contentShape(Rectangle())
             .onTapGesture { store.selection = c.id }
-            .listRowBackground(SelectionFill(isSelected: store.selection == c.id).padding(.horizontal, 6))
             .accessibilityAddTraits(store.selection == c.id ? .isSelected : [])
-            .listRowSeparator(.hidden)
             .contextMenu { ContainerContextMenu(container: c, store: store) }
     }
 
-    /// Collapsible group built from flat rows (no DisclosureGroup), so the list draws no divider lines.
-    @ViewBuilder
+    /// Collapsible group: a header row, then its containers, which slide down from under the
+    /// header one after another as it opens (a plain fade with Reduce Motion).
     private func groupSection(key: String, title: String, systemImage: String,
                               containers: [ContainerSummary]) -> some View {
         let open = expanded(key)
-        HStack(spacing: 6) {
-            Button {
-                // Rows slide and fade in or out and the chevron turns; a plain fade with Reduce Motion.
-                withAnimation(reduceMotion ? .easeInOut(duration: 0.12) : .smooth(duration: 0.28)) {
-                    open.wrappedValue.toggle()
+        let selected = store.selection == ContainersStore.groupSelection(key)
+        return VStack(spacing: 0) {
+            HStack(spacing: 6) {
+                Button {
+                    withAnimation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.3, dampingFraction: 0.86)) {
+                        open.wrappedValue.toggle()
+                    }
+                } label: {
+                    Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
+                        .rotationEffect(.degrees(open.wrappedValue ? 90 : 0))
+                        .foregroundStyle(.secondary).frame(width: 14, height: Brand.Metrics.listRowContent)
+                        .contentShape(Rectangle())
                 }
-            } label: {
-                Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
-                    .rotationEffect(.degrees(open.wrappedValue ? 90 : 0))
-                    .foregroundStyle(.secondary).frame(width: 14, height: Brand.Metrics.listRowContent)
-                    .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .accessibilityLabel(open.wrappedValue ? "Collapse \(title)" : "Expand \(title)")
+                ContainerGroupHeader(title: title, systemImage: systemImage, containers: containers, store: store)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(open.wrappedValue ? "Collapse \(title)" : "Expand \(title)")
-            ContainerGroupHeader(title: title, systemImage: systemImage, containers: containers, store: store)
+            // Same height as a container row, content centred, equal space above and below,
+            // so the selection pill sits evenly around it.
+            .frame(minHeight: Brand.Metrics.listRowContent)
+            .padding(.vertical, Brand.Metrics.listRowPaddingV)
+            .padding(.horizontal, Self.rowInset)
+            .padding(.vertical, Self.rowGap)
+            .background(SelectionFill(isSelected: selected).padding(.horizontal, 6))
+            .contentShape(Rectangle())
+            // Selecting a group shows its containers and added-up stats on the right.
+            .onTapGesture { store.selection = ContainersStore.groupSelection(key) }
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .zIndex(1)
+
+            // Rows are inserted one by one (not as a block) so each gets its own staggered spring.
+            ForEach(Array((open.wrappedValue ? containers : []).enumerated()), id: \.element.id) { index, c in
+                row(c, indent: 20)
+                    .transition(rowTransition(index))
+            }
         }
-        // Same height as a container row, content centred, equal space above and below,
-        // so the selection pill sits evenly around it.
-        .frame(minHeight: Brand.Metrics.listRowContent)
-        .padding(.vertical, Brand.Metrics.listRowPaddingV)
-        .contentShape(Rectangle())
-        // Selecting a group shows its containers and added-up stats on the right.
-        .onTapGesture { store.selection = ContainersStore.groupSelection(key) }
-        .listRowBackground(SelectionFill(isSelected: store.selection == ContainersStore.groupSelection(key))
-            .padding(.horizontal, 6))
-        .accessibilityAddTraits(store.selection == ContainersStore.groupSelection(key) ? .isSelected : [])
-        .listRowSeparator(.hidden)
-        if open.wrappedValue {
-            ForEach(containers) { row($0).padding(.leading, 20)
-                .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top))) }
-        }
+        // Rows slide out from under the header, not over the group above.
+        .clipped()
+    }
+
+    private func rowTransition(_ index: Int) -> AnyTransition {
+        if reduceMotion { return .opacity }
+        let delay = Double(min(index, 6)) * 0.035
+        return .asymmetric(
+            insertion: .move(edge: .top).combined(with: .opacity)
+                .animation(.spring(response: 0.28, dampingFraction: 0.82).delay(delay)),
+            removal: .move(edge: .top).combined(with: .opacity)
+                .animation(.easeIn(duration: 0.16)))
     }
 
     private func expanded(_ project: String) -> Binding<Bool> {
