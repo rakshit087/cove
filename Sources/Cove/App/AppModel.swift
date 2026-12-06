@@ -116,7 +116,8 @@ final class AppModel {
 
     /// In-memory model. `scenario` (from `COVE_MOCK`) picks a state to look at:
     /// `1` sample data, `empty` a running VM with no Docker objects, `stopped` the stopped
-    /// "work" profile, `missing` Colima not installed.
+    /// "work" profile, `missing` Colima not installed, `starting` / `stopping` a VM part-way
+    /// through that action (it never finishes).
     static func preview(scenario: String = "1") -> AppModel {
         let mock = scenario == "empty"
             ? MockDocker(containers: [], images: [], volumes: [], networks: [], logLines: [])
@@ -131,6 +132,8 @@ final class AppModel {
         m.vmState = .running
         m.docker = mock
         if scenario == "stopped" { m.selectedProfile = "work" }
+        if scenario == "starting" { m.begin(.starting) }
+        if scenario == "stopping" { m.begin(.stopping) }
         return m
     }
 
