@@ -117,7 +117,7 @@ struct ContainerLogsTab: View {
                     ForEach(lines) { line in
                         Text(line.text.isEmpty ? " " : line.text)
                             .font(Brand.Typography.codeSmall)
-                            .foregroundStyle(line.stream == .stderr ? Color.orange : Color.primary)
+                            .foregroundStyle(line.stream == .stderr ? Brand.statusWarning : Color.primary)
                             .padding(.vertical, 1)
                             .lineLimit(wrap ? nil : 1)
                             .fixedSize(horizontal: !wrap, vertical: true)

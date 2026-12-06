@@ -103,7 +103,7 @@ struct PullImageSheet: View {
                     .textSelection(.enabled)
             } else if store.isFinished {
                 Label(store.summary ?? "Pull complete", systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
+                    .foregroundStyle(Brand.running)
                     .font(.callout)
             }
 

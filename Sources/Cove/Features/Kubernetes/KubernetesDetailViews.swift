@@ -102,7 +102,7 @@ struct PodDetailView: View {
                     LabeledContent {
                         VStack(alignment: .trailing, spacing: 1) {
                             Text(c.reason ?? c.state?.capitalized ?? "Unknown")
-                                .foregroundStyle(c.ready ? AnyShapeStyle(.secondary) : AnyShapeStyle(.orange))
+                                .foregroundStyle(c.ready ? AnyShapeStyle(.secondary) : AnyShapeStyle(Brand.statusWarning))
                             if c.restartCount > 0 {
                                 Text("\(c.restartCount) restarts").font(.caption).foregroundStyle(.secondary)
                             }

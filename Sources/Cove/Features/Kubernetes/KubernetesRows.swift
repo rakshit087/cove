@@ -98,7 +98,7 @@ struct DeploymentRow: View {
                 }
                 HStack(spacing: 4) {
                     Text("\(d.readyText) ready")
-                        .foregroundStyle(d.isHealthy ? AnyShapeStyle(.secondary) : AnyShapeStyle(.orange))
+                        .foregroundStyle(d.isHealthy ? AnyShapeStyle(.secondary) : AnyShapeStyle(Brand.statusWarning))
                     Text("·")
                     Text(d.images.first ?? "").truncationMode(.middle)
                 }

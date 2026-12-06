@@ -333,7 +333,6 @@ struct TileOutline: InsettableShape {
 /// colour shows whether the VM is running. Click to switch.
 struct ProfileDots: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -344,7 +343,7 @@ struct ProfileDots: View {
                     let selected = name == model.selectedProfile
                     Button { withAnimation(.snappy) { _ = model.selectProfile(at: index) } } label: {
                         Capsule()
-                            .fill(selected ? activeColor(for: name) : Color.gray.opacity(0.45))
+                            .fill(selected ? Brand.running : Color.gray.opacity(0.45))
                             .frame(width: selected ? 18 : 8, height: 8)
                             .frame(minHeight: 16)
                             .contentShape(Rectangle())
@@ -361,10 +360,4 @@ struct ProfileDots: View {
         }
     }
 
-    /// The active pill is flat, in its profile's llama colour: the light end of the pair on a
-    /// dark sidebar, the deep end on a light one, where the light end would wash out.
-    private func activeColor(for name: String) -> Color {
-        let p = ProfileAvatarStyle.forProfile(name).palette
-        return Color(hex: colorScheme == .dark ? p.light : p.deep)
-    }
 }

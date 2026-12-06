@@ -174,11 +174,11 @@ struct MenuBarMenu: View {
         }
     }
 
-    /// The usual macOS menu status colours: green running, yellow paused, grey otherwise.
+    /// The app's one status colour: theme lime running, amber paused, grey otherwise.
     private func stateColor(_ state: String) -> Color {
         switch state {
-        case "running": .green
-        case "paused", "restarting": .yellow
+        case "running": Brand.running
+        case "paused", "restarting": Brand.statusWarning
         default: .gray
         }
     }
