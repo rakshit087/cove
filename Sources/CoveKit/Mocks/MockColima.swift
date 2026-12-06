@@ -83,6 +83,8 @@ public final class MockColima: ColimaControlling, @unchecked Sendable {
     }
 
     public func start(profile: String, options: ColimaStartOptions) -> AsyncThrowingStream<String, Error> {
+        // Like Colima, which lowercases profile names: `colima start Dev` makes "dev".
+        let profile = profile.lowercased()
         record("start:\(profile)")
         apply(options, to: profile)
         return AsyncThrowingStream { c in

@@ -74,4 +74,19 @@ import Foundation
         let c = try #require(try await colima.config(profile: "default"))
         #expect(c.runtime == "docker" && c.arch == "aarch64")
     }
+
+    /// Colima lowercases names; Cove must follow, or it loses the VM it just created.
+    @Test func mixedCaseNameBecomesLowercaseProfile() async throws {
+        let (m, colima) = model()
+        await m.refresh()
+        m.prepareNewProfile("Dev", options: ColimaStartOptions(cpus: 3), startNow: true)
+        #expect(m.selectedProfile == "dev")
+        await settle(m)
+        await m.refresh()
+        #expect(colima.calls.contains("start:dev"))
+        #expect(m.selectedProfile == "dev")
+        #expect(m.vmState == .running)
+        #expect(m.profileNames.sorted() == ["default", "dev", "work"])
+        #expect(!m.isNewProfilePending)
+    }
 }
