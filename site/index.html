@@ -10,93 +10,137 @@
   <meta property="og:image" content="https://rakshit087.github.io/cove/icon.png">
   <link rel="icon" href="llama.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.png">
+  <link rel="preload" href="fonts/rethink-sans-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
   <style>
+    /* Same type and colours as rakshit087.xyz. */
+    @font-face {
+      font-family: "Rethink Sans";
+      font-style: normal;
+      font-display: swap;
+      font-weight: 400 800;
+      src: url("fonts/rethink-sans-latin-wght.woff2") format("woff2-variations");
+    }
     :root {
-      --bg: #fbfbf8;
-      --text: #1d1f1c;
-      --muted: #62675f;
-      --line: #e3e5de;
-      --code: #f0f1ec;
-      --link: #4a6610;
-      color-scheme: light dark;
+      --bg: #ece9e2;
+      --ink: #211e18;
+      --prose: #45413a;
+      --muted: #726b60;
+      --faint: #9c9488;
+      --rule: #d6d0c5;
+      --code: #e3dfd6;
+      font-size: 18px;
     }
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg: #141514;
-        --text: #e9ebe6;
-        --muted: #9a9f96;
-        --line: #2b2e2a;
-        --code: #1e201d;
-        --link: #c6e25a;
-      }
-    }
+    * { box-sizing: border-box; }
     body {
       margin: 0;
       background: var(--bg);
-      color: var(--text);
-      font: 18px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      color: var(--ink);
+      font-family: "Rethink Sans", system-ui, sans-serif;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
     }
-    main { max-width: 640px; margin: 0 auto; padding: 64px 24px 48px; }
-    a { color: var(--link); }
-    h1 { display: flex; align-items: center; gap: 14px; font-size: 32px; margin: 0 0 4px; }
-    h1 img { width: 56px; height: 56px; }
-    .tagline { color: var(--muted); margin: 0 0 32px; }
-    h2 { font-size: 20px; margin: 48px 0 8px; }
-    p { margin: 0 0 16px; }
-    ul { padding-left: 20px; margin: 0 0 16px; }
-    li { margin-bottom: 6px; }
+    .wrap { max-width: 36rem; margin: 0 auto; padding: 0 1.333rem; }
+    a { color: inherit; }
+    .link { text-decoration: underline 1px var(--rule); text-underline-offset: 3px; }
+    .link:hover { text-decoration-color: var(--ink); }
+
+    nav .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; padding-top: 2.222rem; padding-bottom: 0.444rem; }
+    nav .home { font-size: 0.875rem; font-weight: 500; text-decoration: none; }
+    nav ul { display: flex; gap: 1.111rem; list-style: none; margin: 0; padding: 0; font-size: 0.875rem; }
+    nav ul a { color: var(--muted); text-decoration: none; transition: color 0.15s; }
+    nav ul a:hover { color: var(--ink); }
+
+    main.wrap { padding-top: 4rem; padding-bottom: 4rem; }
+    .icon { width: 56px; height: 56px; display: block; margin-bottom: 1.333rem; }
+    h1 { font-size: 1.125rem; font-weight: 500; line-height: 1.6; max-width: 38ch; margin: 0; }
+    section { margin-top: 3.556rem; }
+    section:first-child { margin-top: 0; }
+    h2 { font-size: 0.875rem; font-weight: 600; margin: 0 0 1.333rem; }
+    p, li { color: var(--prose); line-height: 1.8; }
+    p { margin: 1.111rem 0 0; }
+    h2 + p, h2 + ul, h2 + pre { margin-top: 0; }
+    ul.plain { margin: 0; padding-left: 1.1rem; }
+    ul.plain li { margin-top: 0.5rem; }
+    ul.plain li::marker { color: var(--faint); }
+    .faint { color: var(--faint); font-size: 0.875rem; line-height: 1.7; }
+    pre, code { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
     pre {
-      background: var(--code); border: 1px solid var(--line); border-radius: 8px;
-      padding: 12px 14px; margin: 0 0 12px; overflow-x: auto;
-      font: 15px/1.5 ui-monospace, "SF Mono", Menlo, monospace;
+      background: var(--code); border-radius: 6px; padding: 0.75rem 0.9rem; margin: 0;
+      font-size: 0.8rem; line-height: 1.6; color: var(--ink); overflow-x: auto;
     }
-    code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.9em; }
-    .shot { margin: 40px -24px 0; }
-    .shot img { width: 100%; height: auto; display: block; border-radius: 10px; }
-    footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 15px; }
+    code { font-size: 0.85em; }
+    .icons { display: flex; gap: 1.111rem; margin-top: 1.778rem; }
+    .icons a { color: var(--faint); transition: color 0.15s; }
+    .icons a:hover { color: var(--ink); }
+    .shot { margin-top: 2.222rem; }
+    .shot img { width: 100%; height: auto; display: block; border-radius: 8px; }
+
+    @media (max-width: 420px) {
+      .wrap { padding: 0 1.111rem; }
+      nav .wrap { padding-top: 1.778rem; }
+      main.wrap { padding-top: 2.667rem; padding-bottom: 2.667rem; }
+    }
   </style>
 </head>
 <body>
-  <main>
-    <h1><img src="icon.png" alt="">Cove</h1>
-    <p class="tagline">A Mac app for <a href="https://github.com/abiosoft/colima">Colima</a>.</p>
-
-    <p>I run Docker through Colima every day. It works well, but I kept wishing it had a window: somewhere to see what's running, read a log or restart a container without typing commands. So I made Cove.</p>
-    <p>It's a regular Mac app, and it also lives in the menu bar. It doesn't replace Colima. It shows you what Colima is already running.</p>
-
-    <h2>Install</h2>
-    <pre><code>brew install --cask rakshit087/tap/cove</code></pre>
-    <p>Or <a id="download" href="https://github.com/rakshit087/cove/releases/latest">download the app</a> and drag it to Applications. You'll need Colima too (<code>brew install colima</code>). Cove runs on macOS 14 or later, on Apple silicon and Intel Macs.</p>
-
-    <div class="shot">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="screenshots/containers-dark.png">
-        <img src="screenshots/containers-light.png" alt="Cove showing a running container" onerror="this.closest('.shot').remove()">
-      </picture>
+  <nav>
+    <div class="wrap">
+      <a class="home" href="./">Cove</a>
+      <ul>
+        <li><a href="#install">Install</a></li>
+        <li><a href="https://github.com/rakshit087/cove">Source</a></li>
+        <li><a href="https://www.rakshit087.xyz/">Rakshit Arora</a></li>
+      </ul>
     </div>
+  </nav>
 
-    <h2>What it does</h2>
-    <ul>
-      <li>Starts, stops and switches between your Colima profiles. You can swipe the sidebar to move between them.</li>
-      <li>Shows your containers, grouped by Compose project, with their CPU, memory and logs.</li>
-      <li>Lists your images, volumes and networks, and lets you clean them up.</li>
-      <li>If you turn on Kubernetes, shows your pods, deployments and services.</li>
-      <li>Puts the VM's state in the menu bar, so you can start or stop it from there.</li>
-    </ul>
-    <p>It doesn't collect anything about you. The only thing it checks online is whether there's a new version.</p>
+  <main class="wrap">
+    <section>
+      <img class="icon" src="icon.png" alt="Cove app icon, a green llama" width="56" height="56">
+      <h1>A small Mac app for Colima, so you can see your containers without opening a terminal.</h1>
+      <p>I run Docker through <a class="link" href="https://github.com/abiosoft/colima">Colima</a> every day. It works well, but I kept wishing it had a window: somewhere to see what's running, read a log or restart a container without typing commands. So I made Cove. It doesn't replace Colima, it shows you what Colima is already running.</p>
+      <div class="icons">
+        <a href="https://github.com/rakshit087/cove" aria-label="Source on GitHub"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.9 1.2 1.9 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.6 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z"/></svg></a>
+        <a id="download-icon" href="https://github.com/rakshit087/cove/releases/latest" aria-label="Download"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 20h16"/></svg></a>
+      </div>
+      <div class="shot">
+        <img src="screenshots/containers-light.png" alt="Cove showing a running container" onerror="this.closest('.shot').remove()">
+      </div>
+    </section>
 
-    <h2>About</h2>
-    <p>Cove is free and open source under the MIT licence. It's a side project, and it isn't affiliated with Colima. If something breaks or you have an idea, <a href="https://github.com/rakshit087/cove/issues">open an issue</a>.</p>
+    <section id="install">
+      <h2>Install</h2>
+      <pre><code>brew install --cask rakshit087/tap/cove</code></pre>
+      <p>Or <a class="link" id="download" href="https://github.com/rakshit087/cove/releases/latest">download the app</a> and drag it to Applications. You'll need Colima too (<code>brew install colima</code>). Cove runs on macOS 14 or later, on Apple silicon and Intel Macs.</p>
+    </section>
 
-    <footer>Made by Rakshit · <a href="https://github.com/rakshit087/cove">Source on GitHub</a></footer>
+    <section>
+      <h2>What it does</h2>
+      <ul class="plain">
+        <li>Starts, stops and switches between your Colima profiles. You can swipe the sidebar to move between them.</li>
+        <li>Shows your containers, grouped by Compose project, with their CPU, memory and logs.</li>
+        <li>Lists your images, volumes and networks, and lets you clean them up.</li>
+        <li>If you turn on Kubernetes, shows your pods, deployments and services.</li>
+        <li>Puts the VM's state in the menu bar, so you can start or stop it from there.</li>
+      </ul>
+      <p>It doesn't collect anything about you. The only thing it checks online is whether there's a new version.</p>
+    </section>
+
+    <section>
+      <h2>About</h2>
+      <p>Cove is free and open source under the MIT licence. It's a side project, and it isn't affiliated with Colima. If something breaks or you have an idea, <a class="link" href="https://github.com/rakshit087/cove/issues">open an issue</a>.</p>
+      <p class="faint">Swift, SwiftUI, AppKit, Sparkle</p>
+    </section>
   </main>
+
   <script>
     // Link straight to the newest DMG once there is a release.
     fetch("https://api.github.com/repos/rakshit087/cove/releases/latest")
       .then(r => r.ok ? r.json() : Promise.reject())
       .then(release => {
         const dmg = (release.assets || []).find(a => a.name.endsWith(".dmg"));
-        if (dmg) document.getElementById("download").href = dmg.browser_download_url;
+        if (!dmg) return;
+        for (const id of ["download", "download-icon"]) document.getElementById(id).href = dmg.browser_download_url;
       })
       .catch(() => {});
   </script>
