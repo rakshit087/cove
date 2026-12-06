@@ -105,6 +105,7 @@ struct MenuBarMenu: View {
             .keyboardShortcut("o")
         SettingsLink { Text("Settings…") }
             .keyboardShortcut(",")
+        CheckForUpdatesButton()
         Divider()
         Button("Quit Cove") { NSApp.terminate(nil) }
             .keyboardShortcut("q")

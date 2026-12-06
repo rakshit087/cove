@@ -17,6 +17,9 @@ struct CoveApp: App {
         }
         .windowToolbarStyle(.unified)
         .commands {
+            CommandGroup(after: .appInfo) {
+                CheckForUpdatesButton()
+            }
             // Cmd-1 ... Cmd-4 switch sidebar items.
             CommandGroup(after: .sidebar) {
                 Divider()
@@ -97,6 +100,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if Bundle.main.bundleURL.pathExtension != "app" {
             NSApp.applicationIconImage = AppIconArt.image(size: 512)
         }
+        // Starts Sparkle's scheduled checks (no-op outside a bundled release build).
+        _ = Updater.shared
         NSApp.activate(ignoringOtherApps: true)
     }
 }

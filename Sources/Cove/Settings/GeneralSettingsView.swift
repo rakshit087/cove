@@ -6,6 +6,7 @@ struct GeneralSettingsView: View {
     @AppStorage("showMenuBarIcon") private var showMenuBarIcon = true
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var loginError: String?
+    @ObservedObject private var updater = Updater.shared
 
     var body: some View {
         Form {
@@ -19,6 +20,19 @@ struct GeneralSettingsView: View {
                 }
                 Toggle("Show menu bar icon", isOn: $showMenuBarIcon)
                     .help("Show the Cove status icon in the menu bar")
+            }
+            if updater.isAvailable {
+                Section {
+                    Toggle("Automatically check for updates", isOn: $updater.automaticallyChecksForUpdates)
+                        .help("Check for a new version of Cove once a day")
+                    LabeledContent("Version") {
+                        HStack {
+                            Text(AppVersion.display).foregroundStyle(.secondary)
+                            Button("Check Now") { updater.checkForUpdates() }
+                                .disabled(!updater.canCheckForUpdates)
+                        }
+                    }
+                }
             }
             Section {
                 LabeledContent("Welcome cards") {

@@ -3,9 +3,9 @@ import AppKit
 import CoveKit
 import os
 
-/// COVE_DEBUG_SWIPE=1 logs every scroll event the pager sees (subsystem app.cove, category swipe).
+/// COVE_DEBUG_SWIPE=1 logs every scroll event the pager sees (subsystem io.github.rakshit087.cove, category swipe).
 private let swipeLog: Logger? = ProcessInfo.processInfo.environment["COVE_DEBUG_SWIPE"] == "1"
-    ? Logger(subsystem: "app.cove", category: "swipe") : nil
+    ? Logger(subsystem: "io.github.rakshit087.cove", category: "swipe") : nil
 
 /// Arc-style Spaces paging for Colima profiles. A two-finger horizontal swipe on the sidebar
 /// drags the content with the fingers, then snaps to the previous / next profile. At the first

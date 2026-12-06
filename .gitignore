@@ -1,7 +1,14 @@
 .build/
 .swiftpm/
 build/
+dist/
 *.xcodeproj/xcuserdata/
 DerivedData/
 .DS_Store
-.claude/worktrees/
+.claude/
+.codegraph/
+# Signing material must never be committed.
+*.p12
+*.p8
+*.cer
+*.mobileprovision
