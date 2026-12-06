@@ -1,0 +1,11 @@
+name: Feature request
+description: An idea for Cove
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like Cove to do?
+      description: Describe the problem first, then the change you have in mind.
+    validations:
+      required: true

@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    # Needs Xcode with the macOS 26 SDK: Package.swift records SDK 26 for Liquid Glass, and
+    # actool compiles the Icon Composer icon.
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # bundle.sh uses the commit count as the build number
+      - name: Toolchain
+        run: xcodebuild -version && swift --version
+      - name: Build
+        run: swift build
+      - name: Unit and app tests
+        # Integration tests skip themselves without COVE_DOCKER_SOCKET / COVE_COLIMA.
+        run: swift test --filter 'CoveKitTests|CoveAppTests'
+      - name: Bundle (ad hoc signed)
+        run: |
+          scripts/bundle.sh
+          codesign --verify --deep --strict build/Cove.app
+          ditto -c -k --keepParent build/Cove.app build/Cove.app.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Cove-${{ github.sha }}
+          path: build/Cove.app.zip
+          retention-days: 7
