@@ -11,30 +11,41 @@ private let swipeLog: Logger? = ProcessInfo.processInfo.environment["COVE_DEBUG_
 /// drags the content with the fingers, then snaps to the previous / next profile. At the first
 /// profile the content stretches a little and springs back.
 ///
-/// Swiping left past the last profile (fingers right to left) slides the sidebar away 1:1 and
-/// brings in a "New Profile" page from the right edge: a colourless "+" tile whose lime border
-/// draws itself around as you pull, with a trackpad tick every eighth of the way. When the border
-/// closes (the commit point) the tile fills with lime and a stronger double pulse plays; pulling
-/// back un-fills it with one tick. Letting go there slides the page in and opens the New Profile
-/// sheet; letting go earlier springs back. With Reduce Motion the page fades in over the sidebar
-/// and the stages cross-fade.
+/// Swiping left past the last profile reveals a "New Profile" page, and creating one takes
+/// intent, in two stages. First, pulling draws a lime border around a "+" tile (a trackpad tick
+/// every eighth) until it closes at 70% of the sidebar width; that alone creates nothing.
+/// Then, holding still there fills the tile with lime over 0.6 s ("Keep holding…"); a firm
+/// double pulse marks it full ("Release to create"), and only letting go then opens the New
+/// Profile sheet, which still needs a name and Create. Letting go earlier, or pulling back,
+/// springs back with one soft tick, so a quick or accidental swipe never gets that far.
+/// With Reduce Motion the page fades in over the sidebar and the fill fades instead of rising.
+///
+/// Gesture bookkeeping lives in `SwipeMachine`, which always settles a claimed swipe (see there).
 private struct ProfilePager: ViewModifier {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// How far the swipe has pulled toward the New Profile page (points, 0 when not revealing).
     @State private var pull: CGFloat = 0
-    /// Past the commit point: letting go opens the New Profile sheet.
-    @State private var armed = false
+    /// The hold at full pull, 0 → 1 over `holdTime`.
+    @State private var fill: CGFloat = 0
+    /// The hold finished: letting go opens the New Profile sheet.
+    @State private var confirmed = false
     @State private var offset: CGFloat = 0
     @State private var width: CGFloat = 220
-    @State private var monitor: Any?
     /// Bookkeeping for the gesture in progress. A plain object, so updating it on every scroll
-    /// event does not make SwiftUI redraw the sidebar; only `offset`, `pull` and `armed` do.
+    /// event does not make SwiftUI redraw the sidebar; only `offset`, `pull`, `fill` and
+    /// `confirmed` do. It outlives profile switches (the sidebar is not rebuilt by them).
     @State private var tracking = SwipeTracking()
 
-    /// Pull needed to commit, as a share of the sidebar width.
-    private var commitDistance: CGFloat { max(width * 0.6, 110) }
+    /// Pull that closes the border, as a share of the sidebar width.
+    private var commitDistance: CGFloat { max(width * 0.7, 130) }
     private var progress: Double { Double(min(pull / commitDistance, 1)) }
+    /// Holding still at full pull this long confirms a new profile.
+    static let holdTime: TimeInterval = 0.6
+
+    private var stage: NewProfilePage.Stage {
+        confirmed ? .confirmed : (tracking.holding ? .holding : .pulling)
+    }
 
     func body(content: Content) -> some View {
         content
@@ -44,9 +55,9 @@ private struct ProfilePager: ViewModifier {
             // stays centred in view as it slides in; with Reduce Motion it covers the sidebar.
             .overlay(alignment: .trailing) {
                 // Always mounted (hidden at rest), so it is not rebuilt as each swipe starts.
-                NewProfilePage(progress: progress, armed: armed, reduceMotion: reduceMotion)
+                NewProfilePage(progress: progress, fill: fill, stage: stage, reduceMotion: reduceMotion)
                     .frame(width: reduceMotion ? width : max(-offset, 0))
-                    .opacity(reduceMotion ? progress : (pull > 0 || armed ? 1 : 0))
+                    .opacity(reduceMotion ? progress : (pull > 0 || confirmed ? 1 : 0))
                     .allowsHitTesting(false)
             }
             .clipped()
@@ -59,95 +70,103 @@ private struct ProfilePager: ViewModifier {
                 }
             }
             .onAppear(perform: install)
-            .onDisappear(perform: uninstall)
+            .onDisappear {
+                uninstall()
+                if tracking.machine.interrupt() != nil { abandon() }
+            }
     }
 
-    /// Dev aid: COVE_PROFILE_PEEK=0.6 (or 1 for the committed state) holds the New Profile page
-    /// at that much of the commit distance, for screenshots.
+    /// Dev aid: COVE_PROFILE_PEEK=0.6 holds the New Profile page at that much of the border;
+    /// 1 or more is full pull, and COVE_PROFILE_FILL=0.5 (or 1, confirmed) shows the hold.
     private func peekForScreenshots() {
-        guard let v = ProcessInfo.processInfo.environment["COVE_PROFILE_PEEK"], let f = Double(v), f > 0 else { return }
+        let env = ProcessInfo.processInfo.environment
+        guard let v = env["COVE_PROFILE_PEEK"], let f = Double(v), f > 0 else { return }
         pull = commitDistance * CGFloat(f)
-        armed = pull >= commitDistance
         offset = reduceMotion ? 0 : -revealOffset(pull)
+        if pull >= commitDistance, let h = env["COVE_PROFILE_FILL"].flatMap(Double.init) {
+            fill = CGFloat(min(h, 1))
+            tracking.holding = h < 1
+            confirmed = h >= 1
+        }
     }
 
     private func install() {
-        guard monitor == nil else { return }
-        monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { event in
+        guard tracking.monitors.isEmpty else { return }
+        if let m = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel, handler: { event in
             handle(event) ? nil : event
+        }) { tracking.monitors.append(m) }
+        // Fingers scrolling never move the pointer: a move or click means the swipe is over.
+        if let m = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDown, .rightMouseDown], handler: { event in
+            if tracking.machine.isClaimed { apply(tracking.machine.handle(.pointer, at: event.timestamp)) }
+            return event
+        }) { tracking.monitors.append(m) }
+        // Losing key or active status can swallow the end event.
+        let center = NotificationCenter.default
+        for name in [NSWindow.didResignKeyNotification, NSApplication.didResignActiveNotification] {
+            tracking.observers.append(center.addObserver(forName: name, object: nil, queue: .main) { _ in
+                if tracking.machine.interrupt() != nil { abandon() }
+            })
+        }
+        // Last resort for an end that never arrives.
+        tracking.watchdog = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in
+            if let d = tracking.machine.watchdog(now: ProcessInfo.processInfo.systemUptime) { apply(d) }
         }
     }
 
     private func uninstall() {
-        if let monitor { NSEvent.removeMonitor(monitor) }
-        monitor = nil
+        tracking.monitors.forEach(NSEvent.removeMonitor)
+        tracking.monitors.removeAll()
+        tracking.observers.forEach(NotificationCenter.default.removeObserver)
+        tracking.observers.removeAll()
+        tracking.watchdog?.invalidate()
+        tracking.watchdog = nil
     }
 
-    /// Returns true when the event is consumed (a horizontal swipe over the sidebar).
+    /// Returns true when the event is consumed.
     ///
     /// The sidebar's scroll view takes over the whole gesture once it sees its start, so the
-    /// start (may-begin / began) is held back here. The first movement decides: horizontal
-    /// swipes are ours; vertical ones get the held start replayed to the list and pass through.
+    /// start and the first few points of movement are held back here until the direction is
+    /// clear: horizontal swipes are ours; vertical ones get the held events replayed to the list.
     private func handle(_ event: NSEvent) -> Bool {
-        guard let window = event.window, window.isKeyWindow else { return false }
-        // Window coordinates are bottom-left; the global SwiftUI frame is top-left of the content view.
-        let p = event.locationInWindow
-        let h = window.contentView?.bounds.height ?? 0
-        let point = CGPoint(x: p.x, y: h - p.y)
-        swipeLog?.info("phase=\(event.phase.rawValue, privacy: .public) mom=\(event.momentumPhase.rawValue, privacy: .public) dx=\(event.scrollingDeltaX, privacy: .public) dy=\(event.scrollingDeltaY, privacy: .public) gesture=\(String(describing: tracking.gesture), privacy: .public) pull=\(pull, privacy: .public)")
-
-        // Momentum after a swipe we own: swallow it so the list does not scroll on.
+        swipeLog?.info("phase=\(event.phase.rawValue, privacy: .public) mom=\(event.momentumPhase.rawValue, privacy: .public) dx=\(event.scrollingDeltaX, privacy: .public) dy=\(event.scrollingDeltaY, privacy: .public) machine=\(String(describing: tracking.machine.phase), privacy: .public) pull=\(pull, privacy: .public)")
+        let input: SwipeMachine.Input
         if event.phase == [] {
-            return event.momentumPhase != [] && tracking.gesture == .claimed
+            guard event.momentumPhase != [] else { return false }
+            input = .momentum
+        } else if event.phase.contains(.mayBegin) || event.phase.contains(.began) {
+            // Only a gesture that starts over the sidebar of the key window is ours. Its later
+            // events count wherever the pointer is.
+            var inside = false
+            if let window = event.window, window.isKeyWindow {
+                let p = event.locationInWindow
+                let h = window.contentView?.bounds.height ?? 0
+                inside = tracking.frameInWindow.contains(CGPoint(x: p.x, y: h - p.y))
+            }
+            input = .start(inside: inside, precise: event.hasPreciseScrollingDeltas)
+        } else if event.phase.contains(.changed) {
+            input = .change(dx: event.scrollingDeltaX, dy: event.scrollingDeltaY)
+        } else {
+            input = .end
         }
-        switch event.phase {
-        case .mayBegin, .began:
-            if event.phase == .mayBegin || tracking.gesture == nil || tracking.gesture == .passing {
-                guard tracking.frameInWindow.contains(point), event.hasPreciseScrollingDeltas else { tracking.gesture = nil; return false }
-                tracking.gesture = .undecided
-                tracking.accumulated = 0
-                tracking.heldStart.append(event)
-                return true
-            }
-            tracking.heldStart.append(event)
-            return true
-        case .changed:
-            switch tracking.gesture {
-            case .undecided?:
-                let dx = abs(event.scrollingDeltaX), dy = abs(event.scrollingDeltaY)
-                if dx == 0 && dy == 0 { return true }
-                if dx > dy {
-                    tracking.gesture = .claimed
-                    tracking.heldStart.removeAll()
-                } else {
-                    // Vertical: give the list the start it missed, then let the gesture through.
-                    tracking.gesture = .passing
-                    for e in tracking.heldStart { window.sendEvent(e) }
-                    tracking.heldStart.removeAll()
-                    return false
-                }
-            case .claimed?: break
-            default: return false
-            }
-            tracking.accumulated += event.scrollingDeltaX
-            track(tracking.accumulated)
-            return true
-        default: // ended, cancelled
-            let was = tracking.gesture
-            tracking.gesture = nil
-            tracking.heldStart.removeAll()
-            switch was {
-            case .claimed?:
-                finish(translation: tracking.accumulated)
-                tracking.accumulated = 0
-                // Keep swallowing the momentum that follows this swipe.
-                tracking.gesture = .claimed
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { if tracking.gesture == .claimed { tracking.gesture = nil } }
-                return true
-            case .undecided?: return true
-            default: return false
-            }
+        let wasUndecided = tracking.machine.phase == .undecided
+        let d = tracking.machine.handle(input, at: event.timestamp)
+        if d.replayHeld, let window = event.window {
+            let held = tracking.heldEvents
+            tracking.heldEvents.removeAll()
+            held.forEach(window.sendEvent)
+        } else if tracking.machine.phase == .undecided && d.consume {
+            tracking.heldEvents.append(event)
+        } else if wasUndecided || tracking.machine.phase != .undecided {
+            tracking.heldEvents.removeAll()
         }
+        apply(d)
+        return d.consume
+    }
+
+    private func apply(_ d: SwipeMachine.Decision) {
+        if let s = d.settle { finish(translation: s) }
+        if d.abandon { abandon() }
+        if let t = d.track { track(t) }
     }
 
     private var hasPrev: Bool { model.selectedProfileIndex > 0 }
@@ -160,12 +179,17 @@ private struct ProfilePager: ViewModifier {
         if t < 0 && !hasNext && canCreateProfile {
             pull = -t
             offset = reduceMotion ? 0 : -revealOffset(pull)
-            let nowArmed = pull >= commitDistance
-            playHaptics(nowArmed: nowArmed)
-            armed = nowArmed
+            let full = pull >= commitDistance
+            if full && !tracking.holding && !confirmed {
+                beginHold()
+            } else if !full && (tracking.holding || confirmed) {
+                endHold()
+            }
+            if !full { tickBorder() }
             return
         }
-        pull = 0; armed = false
+        if pull > 0 || tracking.holding || confirmed { resetHold() }
+        pull = 0
         if reduceMotion { offset = 0; return }
         if (t > 0 && !hasPrev) || (t < 0 && !hasNext) {
             let limit: CGFloat = 36
@@ -177,27 +201,46 @@ private struct ProfilePager: ViewModifier {
 
     /// The border is drawn in this many steps; each one ticks as it is reached.
     private static let borderSteps = 8
+    private var haptics: any NSHapticFeedbackPerformer { NSHapticFeedbackManager.defaultPerformer }
 
-    /// A tick each time the border passes a new eighth (once per step until you pull back below
-    /// it), a firm double pulse when it closes and the tile fills, one tick when it un-fills.
-    private func playHaptics(nowArmed: Bool) {
-        let performer = NSHapticFeedbackManager.defaultPerformer
-        if nowArmed && !armed {
-            tracking.tickedStep = Self.borderSteps
-            performer.perform(.levelChange, performanceTime: .now)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                performer.perform(.generic, performanceTime: .now)
-            }
-            return
-        }
-        if !nowArmed && armed {
-            performer.perform(.alignment, performanceTime: .now)
-        }
+    /// One tick each time the border passes a new eighth (once per step until you pull back).
+    private func tickBorder() {
         let step = min(Int(progress * Double(Self.borderSteps)), Self.borderSteps - 1)
-        if step > tracking.tickedStep {
-            performer.perform(.alignment, performanceTime: .now)
-        }
+        if step > tracking.tickedStep { haptics.perform(.alignment, performanceTime: .now) }
         tracking.tickedStep = step
+    }
+
+    /// The border closed: start filling. Only a hold that lasts `holdTime` confirms.
+    private func beginHold() {
+        tracking.holding = true
+        tracking.tickedStep = Self.borderSteps
+        haptics.perform(.levelChange, performanceTime: .now)
+        withAnimation(.linear(duration: Self.holdTime)) { fill = 1 }
+        let work = DispatchWorkItem {
+            guard tracking.holding else { return }
+            tracking.holding = false
+            confirmed = true
+            haptics.perform(.levelChange, performanceTime: .now)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) {
+                haptics.perform(.generic, performanceTime: .now)
+            }
+        }
+        tracking.holdWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.holdTime, execute: work)
+    }
+
+    /// Pulled back below full: drain the fill with one soft tick.
+    private func endHold() {
+        resetHold()
+        haptics.perform(.alignment, performanceTime: .now)
+    }
+
+    private func resetHold() {
+        tracking.holdWork?.cancel()
+        tracking.holdWork = nil
+        tracking.holding = false
+        confirmed = false
+        withAnimation(.easeOut(duration: 0.15)) { fill = 0 }
     }
 
     /// 1:1 up to the full sidebar width, damped beyond it.
@@ -206,14 +249,22 @@ private struct ProfilePager: ViewModifier {
     }
 
     private func springBack() {
+        let wasHolding = tracking.holding
+        resetHold()
         withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.35, dampingFraction: 0.8)) {
-            offset = 0; pull = 0; armed = false
+            offset = 0; pull = 0
         }
         tracking.tickedStep = 0
+        if wasHolding { haptics.perform(.alignment, performanceTime: .now) }
+    }
+
+    /// A swipe that lost its end: put everything back, open nothing, switch nothing.
+    private func abandon() {
+        springBack()
     }
 
     private func finish(translation t: CGFloat) {
-        if armed {
+        if confirmed {
             // Open the sheet and let the sidebar spring back underneath it in the same moment.
             model.showNewProfile = true
             springBack()
@@ -235,18 +286,20 @@ private struct ProfilePager: ViewModifier {
     }
 }
 
-private enum SwipeGesture { case undecided, claimed, passing }
-
 private final class SwipeTracking {
-    var accumulated: CGFloat = 0
-    /// Where the current trackpad gesture over the sidebar stands; nil when there is none.
-    var gesture: SwipeGesture?
-    /// The gesture's start, held back until its first movement shows which way it goes.
-    var heldStart: [NSEvent] = []
+    var machine = SwipeMachine()
+    /// The gesture's start and first movement, held back until its direction is clear.
+    var heldEvents: [NSEvent] = []
     /// Last border step (0…borderSteps) that played a tick, so each step ticks once per pass.
     var tickedStep = 0
+    /// At full pull and filling, not yet confirmed.
+    var holding = false
+    var holdWork: DispatchWorkItem?
     /// The sidebar's frame in window coordinates (top-left origin).
     var frameInWindow: CGRect = .zero
+    var monitors: [Any] = []
+    var observers: [NSObjectProtocol] = []
+    var watchdog: Timer?
 }
 
 extension View {
@@ -256,25 +309,31 @@ extension View {
 
 /// The page that slides in from the right when swiping past the last profile. The "+" tile
 /// starts colourless; a lime border draws clockwise from the top centre as `progress` goes
-/// 0 → 1, and once it closes (`armed`) the tile fills with lime and the "+" turns dark.
+/// 0 → 1; holding there fills it with lime from the bottom (`fill`); once full (`.confirmed`)
+/// the "+" turns dark. The line under it says what to do next.
 struct NewProfilePage: View {
+    enum Stage { case pulling, holding, confirmed }
     let progress: Double
-    let armed: Bool
+    var fill: CGFloat = 0
+    var stage: Stage = .pulling
     var reduceMotion = false
 
     var body: some View {
         let tile = Brand.Metrics.newProfileTile
         let shape = TileOutline(cornerRadius: tile * 0.28)
         let line: CGFloat = 2.5
+        let done = stage == .confirmed
         VStack(spacing: 10) {
             Image(systemName: "plus")
                 .font(.system(size: tile * 0.42, weight: .semibold))
-                .foregroundStyle(armed ? AnyShapeStyle(Color.black.opacity(0.82)) : AnyShapeStyle(.secondary))
+                .foregroundStyle(done ? AnyShapeStyle(Color.black.opacity(0.82)) : AnyShapeStyle(.secondary))
                 .frame(width: tile, height: tile)
-                // The fill springs in when the border closes.
+                // The fill rises from the bottom while you hold (fades with Reduce Motion).
                 .background(shape.fill(Brand.selection)
-                    .scaleEffect(armed || reduceMotion ? 1 : 0.4)
-                    .opacity(armed ? 1 : 0))
+                    .mask(alignment: .bottom) {
+                        Rectangle().frame(height: reduceMotion ? tile : tile * fill)
+                    }
+                    .opacity(reduceMotion ? Double(fill) : 1))
                 // A faint neutral outline, so the tile is there before any colour.
                 .overlay(shape.inset(by: line / 2).stroke(.secondary.opacity(0.35), lineWidth: 1))
                 // The lime border, drawn as far as the pull has gone (faded in with Reduce Motion).
@@ -282,7 +341,7 @@ struct NewProfilePage: View {
                     .trim(from: 0, to: reduceMotion ? 1 : progress)
                     .stroke(Brand.selection, style: StrokeStyle(lineWidth: line, lineCap: .round))
                     .opacity(reduceMotion ? progress : 1))
-                .scaleEffect(reduceMotion ? 1 : 0.85 + 0.15 * progress)
+                .scaleEffect(reduceMotion ? 1 : 0.85 + 0.15 * progress + (done ? 0.04 : 0))
             // The label shows once the revealed strip is wide enough for it; until then an
             // empty slot of the same height keeps the tile from jumping.
             ViewThatFits(in: .horizontal) {
@@ -292,16 +351,25 @@ struct NewProfilePage: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(reduceMotion ? AnyShapeStyle(.background) : AnyShapeStyle(.clear))
-        .animation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.22, dampingFraction: 0.65), value: armed)
+        .animation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.22, dampingFraction: 0.65), value: done)
         .accessibilityHidden(true)
     }
 
+    private var hint: String {
+        switch stage {
+        case .pulling: "New Profile"
+        case .holding: "Keep holding…"
+        case .confirmed: "Release to create"
+        }
+    }
+
     private var label: some View {
-        Text("New Profile")
-            .font(.callout.weight(armed ? .semibold : .regular))
-            .foregroundStyle(armed ? AnyShapeStyle(Brand.selectionText) : AnyShapeStyle(.secondary))
+        Text(hint)
+            .font(.callout.weight(stage == .confirmed ? .semibold : .regular))
+            .foregroundStyle(stage == .confirmed ? AnyShapeStyle(Brand.selectionText) : AnyShapeStyle(.secondary))
             .opacity(min(progress * 1.5, 1))
             .lineLimit(1).fixedSize()
+            .contentTransition(.opacity)
     }
 }
 
