@@ -12,6 +12,10 @@ struct AdvancedSettingsView: View {
         return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".colima")
     }
 
+    private var socketPath: String {
+        (model.colima.dockerSocketPath(profile: model.selectedProfile) as NSString).abbreviatingWithTildeInPath
+    }
+
     var body: some View {
         let binary = model.colima.binaryPath()
         Form {
@@ -31,6 +35,16 @@ struct AdvancedSettingsView: View {
                         .textSelection(.enabled)
                         .lineLimit(1)
                         .truncationMode(.middle)
+                }
+                // Moved from the old Profile tab: handy for DOCKER_HOST and other tools.
+                LabeledContent("Docker socket") {
+                    Text(socketPath)
+                        .font(Brand.Typography.code)
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .help("Docker socket of the \(model.selectedProfileTitle) profile")
                 }
             }
             Section {
