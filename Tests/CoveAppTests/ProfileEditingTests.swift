@@ -114,4 +114,36 @@ import Foundation
         #expect(m.profileNames.sorted() == ["default", "dev", "work"])
         #expect(!m.isNewProfilePending)
     }
+
+    @Test func deleteKeepsDataUnlessAsked() async throws {
+        let (m, colima) = model()
+        m.selectedProfile = "work"
+        await m.refresh()
+        #expect(m.canDeleteProfile)
+        m.requestDelete()
+        #expect(m.pendingDelete == "work")
+        m.confirmDelete()
+        await settle(m)
+        #expect(colima.calls == ["delete:work"])
+        #expect(m.profiles.map(\.name) == ["default"])
+        #expect(m.selectedProfile == "default")
+    }
+
+    @Test func deleteWithDataPassesFlag() async throws {
+        let (m, colima) = model()
+        await m.refresh()
+        m.requestDelete()
+        m.confirmDelete(data: true)
+        await settle(m)
+        #expect(colima.calls == ["delete:default:data"])
+    }
+
+    @Test func cannotDeleteUncreatedProfile() async throws {
+        let (m, _) = model()
+        await m.refresh()
+        m.prepareNewProfile("later")
+        #expect(!m.canDeleteProfile)
+        m.requestDelete()
+        #expect(m.pendingDelete == nil)
+    }
 }
