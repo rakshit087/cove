@@ -1,0 +1,16 @@
+<?xml version="1.0" standalone="yes"?>
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+    <channel>
+        <title>Cove</title>
+        <item>
+            <title>0.1.0</title>
+            <pubDate>Sun, 06 Dec 2026 20:57:37 +0530</pubDate>
+            <link>https://github.com/rakshit087/cove</link>
+            <sparkle:fullReleaseNotesLink>https://github.com/rakshit087/cove/releases</sparkle:fullReleaseNotesLink>
+            <sparkle:version>155</sparkle:version>
+            <sparkle:shortVersionString>0.1.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/rakshit087/cove/releases/download/v0.1.0/Cove-0.1.0.dmg" length="8645430" type="application/octet-stream" sparkle:edSignature="wBCM/ihE5HxamhnO0b5HrZNnMg3VtPNUFoxOvPAfrWzJmGNDcAKjMma3ANLf0CsHzGwf2w85WyG+67jzc31aBg=="/>
+        </item>
+    </channel>
+</rss>
