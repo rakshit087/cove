@@ -86,9 +86,15 @@ private struct StartingView: View {
             ProgressView().controlSize(.large)
             Text("Starting \u{201C}\(model.selectedProfileTitle)\u{201D}…")
                 .font(.title2.weight(.semibold))
-            Text("The first start downloads a VM image and can take a few minutes.")
+            // Only a first start downloads an image; later starts reuse the VM.
+            let progress = model.startProgress
+            Text(progress.downloading
+                 ? "Downloading the VM image. The first start can take a few minutes."
+                 : progress.phase ?? "Booting the VM…")
                 .font(.callout)
                 .foregroundStyle(.secondary)
+                .contentTransition(.opacity)
+                .animation(.easeInOut(duration: 0.2), value: progress)
             // No empty box before `colima start` prints its first line.
             if !model.startLog.isEmpty { logView }
         }

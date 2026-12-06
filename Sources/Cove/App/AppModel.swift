@@ -67,6 +67,11 @@ final class AppModel {
 
     /// Lines emitted by `colima start` / `restart`, shown while the VM is starting.
     var startLog: [String] = []
+    /// The running start is the profile's first: it was not in `colima list`, so Colima
+    /// creates the VM and downloads its image.
+    private(set) var startIsFirst = false
+    /// What the start is doing, from its log: only a first start downloads.
+    var startProgress: StartProgress { StartProgress.read(startLog, firstStart: startIsFirst) }
     /// When set, the error alert offers a Force Stop button.
     var offerForceStop = false
     /// Profile name awaiting delete confirmation.
@@ -117,7 +122,7 @@ final class AppModel {
 
     /// In-memory model. `scenario` (from `COVE_MOCK`) picks a state to look at:
     /// `1` sample data, `empty` a running VM with no Docker objects, `stopped` the stopped
-    /// "work" profile, `missing` Colima not installed, `starting` / `stopping` a VM part-way
+    /// "work" profile, `missing` Colima not installed, `starting` / `stopping` a VM part-way (`starting-new`: a first start, downloading)
     /// through that action (it never finishes).
     static func preview(scenario: String = "1") -> AppModel {
         let mock = scenario == "empty"
@@ -133,7 +138,19 @@ final class AppModel {
         m.vmState = .running
         m.docker = mock
         if scenario == "stopped" { m.selectedProfile = "work" }
-        if scenario == "starting" { m.begin(.starting) }
+        if scenario == "starting" {
+            m.begin(.starting)
+            m.startLog = ["INFO[0000] starting colima", "INFO[0000] runtime: docker",
+                          "INFO[0001] starting ...                                  context=vm"]
+        }
+        if scenario == "starting-new" {
+            m.selectedProfile = "fresh"
+            m.startIsFirst = true
+            m.begin(.starting)
+            m.startLog = ["INFO[0000] starting colima", "INFO[0000] runtime: docker",
+                          "INFO[0001] creating and starting ...                     context=vm",
+                          "INFO[0003] downloading disk image ...                    context=vm"]
+        }
         if scenario == "stopping" { m.begin(.stopping) }
         return m
     }
@@ -334,6 +351,7 @@ final class AppModel {
         guard transition == nil else { return }
         let profile = selectedProfile
         let options = options ?? (profile == newProfileName ? newProfileOptions : nil) ?? ColimaStartOptions()
+        startIsFirst = currentProfile == nil
         begin(.starting)
         startLog = []
         Task {
@@ -365,6 +383,7 @@ final class AppModel {
     func restart() {
         guard transition == nil else { return }
         let profile = selectedProfile
+        startIsFirst = false
         begin(.starting)
         startLog = ["Restarting \(profile)…"]
         Task {

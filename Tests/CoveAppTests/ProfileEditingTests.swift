@@ -31,6 +31,19 @@ import Foundation
         #expect(m.vmState == .running)
     }
 
+    /// Only a profile's first start says it downloads an image.
+    @Test func onlyFirstStartExpectsADownload() async {
+        let (m, _) = model()
+        await m.refresh()
+        m.selectedProfile = "work"
+        m.start()
+        #expect(m.startProgress.downloading == false)
+        await settle(m)
+        m.prepareNewProfile("brandnew", startNow: true)
+        #expect(m.startProgress.downloading == true)
+        await settle(m)
+    }
+
     @Test func newProfileStartsWithChosenSettings() async throws {
         let (m, colima) = model()
         await m.refresh()
