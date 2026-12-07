@@ -118,8 +118,9 @@ final class KubernetesStore {
     /// nil = all namespaces.
     var namespace: String?
     var query = ""
-    /// Hides kube-system and other `kube-*` namespaces when showing all namespaces.
-    var hideSystem = true
+    /// Hides kube-system and other `kube-*` namespaces when showing all namespaces. Off by default:
+    /// a new cluster runs only system pods, and an empty list made it look broken.
+    var hideSystem = false
     var selection: String?
     var confirmation: KubernetesConfirmation?
     var errorMessage: String?

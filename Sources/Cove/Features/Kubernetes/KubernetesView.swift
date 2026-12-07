@@ -199,8 +199,15 @@ private struct KubernetesScreen: View {
             if !store.query.trimmingCharacters(in: .whitespaces).isEmpty {
                 ContentUnavailableView.search(text: store.query)
             } else {
-                ContentUnavailableView("No \(store.tab.title)", systemImage: store.tab.symbol,
-                                       description: Text(emptyDescription))
+                ContentUnavailableView {
+                    Label("No \(store.tab.title)", systemImage: store.tab.symbol)
+                } description: {
+                    Text(emptyDescription)
+                } actions: {
+                    if store.namespace == nil, store.hideSystem {
+                        Button("Show System Namespaces") { store.hideSystem = false }
+                    }
+                }
             }
         }
     }
