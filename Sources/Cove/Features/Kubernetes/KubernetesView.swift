@@ -26,6 +26,11 @@ private struct KubernetesScreen: View {
         content
             .navigationTitle("Kubernetes")
             .screenSubtitle(subtitle, loaded: store.state != .checking, for: .kubernetes)
+            .toolbar {
+                if store.state == .ready {
+                    ToolbarItem(placement: .principal) { tabPicker }
+                }
+            }
             .task { await store.run() }
             .errorAlert("Kubernetes Error", message: Bindable(store).errorMessage)
             .confirmationDialog(store.confirmation?.title ?? "",
@@ -70,13 +75,11 @@ private struct KubernetesScreen: View {
         return GeometryReader { geo in
             let range = Self.listWidthRange(total: geo.size.width)
             HStack(spacing: 0) {
-                VStack(spacing: 0) {
-                    tabPicker
-                    list
-                        .overlay { emptyState }
-                }
-                .listHeader(text: $store.query, prompt: "Search \(store.tab.title.lowercased())") { controls }
-                .frame(width: min(max(listWidth, range.lowerBound), range.upperBound))
+                list
+                    .overlay { emptyState }
+                    // Same search bar and controls, in the same place, as Containers.
+                    .listHeader(text: $store.query, prompt: "Search \(store.tab.title.lowercased())") { controls }
+                    .frame(width: min(max(listWidth, range.lowerBound), range.upperBound))
                 SplitDivider(width: $listWidth, range: range, defaultWidth: Self.defaultListWidth)
                 detail
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -85,16 +88,15 @@ private struct KubernetesScreen: View {
         .onChange(of: store.tab) { store.selection = nil }
     }
 
+    /// Pods / Deployments / Services, as a standard segmented control in the toolbar.
     private var tabPicker: some View {
         Picker("Show", selection: Bindable(store).tab) {
-            ForEach(KubernetesTab.allCases) { tab in
-                Text("\(tab.title) \(count(tab))").tag(tab)
-            }
+            ForEach(KubernetesTab.allCases) { Text($0.title).tag($0) }
         }
         .pickerStyle(.segmented)
         .labelsHidden()
-        .padding(.horizontal, Brand.Metrics.barPaddingH)
-        .padding(.bottom, Brand.Metrics.barPaddingV)
+        .fixedSize()
+        .help("Choose what to list")
     }
 
     private func count(_ tab: KubernetesTab) -> Int {
@@ -250,7 +252,7 @@ private struct KubernetesScreen: View {
         switch store.state {
         case .ready:
             let ns = store.namespace ?? "All namespaces"
-            return "\(store.kube.context) · \(ns)"
+            return "\(Fmt.count(count(store.tab), store.tab.noun)) · \(ns)"
         case .disabled: return "Off"
         case .kubectlMissing: return "kubectl not installed"
         case .enabling, .starting: return "Starting"

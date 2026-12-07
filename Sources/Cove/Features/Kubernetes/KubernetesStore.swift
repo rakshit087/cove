@@ -22,6 +22,8 @@ enum KubernetesTab: String, CaseIterable, Identifiable {
     case pods, deployments, services
     var id: String { rawValue }
     var title: String { rawValue.capitalized }
+    /// Singular, lower case: "pod".
+    var noun: String { String(rawValue.dropLast()) }
     var symbol: String {
         switch self {
         case .pods: "cube"
