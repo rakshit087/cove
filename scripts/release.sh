@@ -9,6 +9,8 @@
 #     ASC_KEY_PATH, ASC_KEY_ID, ASC_ISSUER_ID   an App Store Connect API key (.p8)
 #   DRY_RUN=1         ad hoc signing, no notarization: checks the packaging only.
 #   BUILD_NUMBER      passed to bundle.sh (CI sets it).
+#   REUSE_APP=1       keep build/Cove.app as built, signed and notarized by an earlier run
+#                     (for example after notarytool timed out), and only staple it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -28,9 +30,15 @@ notarize() { # <file>
   else
     auth=(--key "${ASC_KEY_PATH:?}" --key-id "${ASC_KEY_ID:?}" --issuer "${ASC_ISSUER_ID:?}")
   fi
-  xcrun notarytool submit "$1" "${auth[@]}" --wait --timeout 30m
+  xcrun notarytool submit "$1" "${auth[@]}" --wait --timeout 4h
 }
 
+APP=build/Cove.app
+if [ "${REUSE_APP:-0}" = 1 ]; then
+  echo "==> Reusing $APP"
+  xcrun stapler staple "$APP"
+  DIST=dist; rm -rf "$DIST" && mkdir -p "$DIST"
+else
 echo "==> Building Cove $VERSION (universal, release)"
 CONFIG=release UNIVERSAL=1 SIGN_IDENTITY="$SIGN_IDENTITY" scripts/bundle.sh
 APP=build/Cove.app
@@ -54,6 +62,7 @@ ditto -c -k --keepParent "$APP" "$DIST/Cove-notarize.zip"
 notarize "$DIST/Cove-notarize.zip"
 rm "$DIST/Cove-notarize.zip"
 if [ "$DRY_RUN" != 1 ]; then xcrun stapler staple "$APP"; fi
+fi
 
 # 2. The DMG: the app plus a link to /Applications.
 echo "==> Making the DMG"
