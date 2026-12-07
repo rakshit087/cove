@@ -63,6 +63,12 @@ public struct ContainerSummary: Codable, Hashable, Identifiable, Sendable {
     public var isRunning: Bool { state == "running" }
     public var composeProject: String? { labels["com.docker.compose.project"] }
     public var composeService: String? { labels["com.docker.compose.service"] }
+    /// Created by the cluster's kubelet (pod sandboxes and pod containers). Kubernetes owns these:
+    /// stopping or deleting one only makes it recreate them, so they are managed from the
+    /// Kubernetes screen, not as plain containers.
+    public var isKubernetesManaged: Bool {
+        labels["io.kubernetes.pod.name"] != nil || displayName.hasPrefix("k8s_")
+    }
 }
 
 /// Subset of `GET /containers/{id}/json`.

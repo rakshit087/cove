@@ -38,4 +38,15 @@ import Foundation
         #expect(Fmt.count(2, of: 4, "network") == "2 of 4 networks")
         #expect(Fmt.count(0, of: 1, "image") == "0 of 1 image")
     }
+
+    @Test func kubeletContainersAreKubernetesManaged() {
+        let pod = ContainerSummary(id: "a", names: ["/k8s_coredns_coredns-54bf7_kube-system_1"], image: "x",
+                                   created: 0, state: "running", status: "")
+        let labelled = ContainerSummary(id: "b", names: ["/other"], image: "x", created: 0, state: "running",
+                                        status: "", labels: ["io.kubernetes.pod.name": "coredns"])
+        let plain = ContainerSummary(id: "c", names: ["/redis"], image: "redis", created: 0, state: "running", status: "")
+        #expect(pod.isKubernetesManaged)
+        #expect(labelled.isKubernetesManaged)
+        #expect(!plain.isKubernetesManaged)
+    }
 }

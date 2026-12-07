@@ -217,7 +217,7 @@ final class MenuBarContainers {
         }
         do {
             let all = try await docker.listContainers(all: true)
-            containers = all.sorted {
+            containers = all.filter { !$0.isKubernetesManaged }.sorted {
                 ($0.state == "running" ? 0 : 1, $0.displayName) < ($1.state == "running" ? 0 : 1, $1.displayName)
             }
             error = nil

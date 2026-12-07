@@ -54,7 +54,9 @@ final class ContainersStore {
 
     func refresh() async {
         do {
-            containers = try await docker.listContainers(all: true)
+            // Kubernetes recreates its own containers (k8s_…), so they are left to the Kubernetes
+            // screen: stopping or deleting them here would only make them come back.
+            containers = try await docker.listContainers(all: true).filter { !$0.isKubernetesManaged }
             hasLoaded = true
             loadError = nil
             if let s = selection, !Self.isGroupSelection(s), !containers.contains(where: { $0.id == s }) { selection = nil }
