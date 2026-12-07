@@ -2,11 +2,18 @@
 
 All notable changes to Cove are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
-## [0.1.1] - Unreleased
+## [0.1.1] - 2026-12-07
+
+### Added
+- Delete a profile from the profile menu or the VM menu. You can keep its data or delete it too.
 
 ### Changed
-- Cove is now signed with a Developer ID and notarized by Apple, so it opens like any other app, without the "Open Anyway" step.
-- The Homebrew cask no longer prints the "not signed" note.
+- Cove is now signed with a Developer ID and notarized by Apple. It opens like any other app, without the "Open Anyway" step.
+- Kubernetes: the Pods, Deployments and Services switcher is a native segmented control under the search field.
+- Kubernetes: system namespaces such as `kube-system` are shown by default, so a new cluster no longer looks empty.
+
+### Fixed
+- The Containers list no longer shows the containers that Kubernetes runs (`k8s_…`). They are in the Kubernetes screen.
 
 Cove 0.1.0 updates itself to this version.
 
