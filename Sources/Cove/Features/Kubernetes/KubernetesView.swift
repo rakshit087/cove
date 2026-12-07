@@ -26,11 +26,6 @@ private struct KubernetesScreen: View {
         content
             .navigationTitle("Kubernetes")
             .screenSubtitle(subtitle, loaded: store.state != .checking, for: .kubernetes)
-            .toolbar {
-                if store.state == .ready {
-                    ToolbarItem(placement: .principal) { tabPicker }
-                }
-            }
             .task { await store.run() }
             .errorAlert("Kubernetes Error", message: Bindable(store).errorMessage)
             .confirmationDialog(store.confirmation?.title ?? "",
@@ -75,11 +70,14 @@ private struct KubernetesScreen: View {
         return GeometryReader { geo in
             let range = Self.listWidthRange(total: geo.size.width)
             HStack(spacing: 0) {
-                list
-                    .overlay { emptyState }
-                    // Same search bar and controls, in the same place, as Containers.
-                    .listHeader(text: $store.query, prompt: "Search \(store.tab.title.lowercased())") { controls }
-                    .frame(width: min(max(listWidth, range.lowerBound), range.upperBound))
+                VStack(spacing: 0) {
+                    tabPicker
+                    list
+                        .overlay { emptyState }
+                }
+                // Same search bar and controls, in the same place, as Containers.
+                .listHeader(text: $store.query, prompt: "Search \(store.tab.title.lowercased())") { controls }
+                .frame(width: min(max(listWidth, range.lowerBound), range.upperBound))
                 SplitDivider(width: $listWidth, range: range, defaultWidth: Self.defaultListWidth)
                 detail
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -88,7 +86,7 @@ private struct KubernetesScreen: View {
         .onChange(of: store.tab) { store.selection = nil }
     }
 
-    /// Pods / Deployments / Services, as a standard segmented control in the toolbar.
+    /// Pods / Deployments / Services: a standard segmented control, left-aligned under the search row.
     private var tabPicker: some View {
         Picker("Show", selection: Bindable(store).tab) {
             ForEach(KubernetesTab.allCases) { Text($0.title).tag($0) }
@@ -97,6 +95,9 @@ private struct KubernetesScreen: View {
         .labelsHidden()
         .fixedSize()
         .help("Choose what to list")
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Brand.Metrics.barPaddingH)
+        .padding(.bottom, Brand.Metrics.barPaddingV)
     }
 
     private func count(_ tab: KubernetesTab) -> Int {
