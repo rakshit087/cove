@@ -11,7 +11,7 @@ let package = Package(
     dependencies: [
         // In-app updates. Pinned exactly: the bundled framework, its helpers and the appcast tools
         // (generate_keys, generate_appcast) must come from the same release.
-        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.1"),
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.2"),
     ],
     targets: [
         .target(name: "CoveKit"),
